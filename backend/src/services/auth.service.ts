@@ -1,0 +1,108 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AuthResponseDto, AuthUserDto, LoginAuthInput, RegisterAuthInput, RoleDto } from '../dto/auth.dto';
+import { HttpError } from '../utils/http-error';
+import type { RoleService } from './role.service';
+import type { UserProfileWithRoles, UserRepository } from '../repositories/user.repository';
+
+interface AuthServiceDependencies {
+  supabaseAuth: SupabaseClient;
+  supabaseAdmin: SupabaseClient;
+  userRepository: UserRepository;
+  roleService: RoleService;
+}
+
+export class AuthService {
+  constructor(private readonly dependencies: AuthServiceDependencies) {}
+
+  async register(input: RegisterAuthInput): Promise<AuthResponseDto> {
+    const role = await this.dependencies.roleService.getRoleByCode(input.role);
+
+    const { data, error } = await this.dependencies.supabaseAdmin.auth.signUp({
+      email: input.email,
+      password: input.password,
+      options: {
+        data: {
+          full_name: input.fullName,
+          role: input.role,
+        },
+      },
+    });
+
+    if (error || !data.user) {
+      throw new HttpError(400, error?.message ?? 'No fue posible registrar al usuario.');
+    }
+
+    try {
+      await this.dependencies.userRepository.createProfile({
+        supabaseUserId: data.user.id,
+        email: input.email,
+        fullName: input.fullName,
+      });
+
+      await this.dependencies.userRepository.assignRole(data.user.id, role.id);
+
+      const user = await this.getUserProfileBySupabaseUserId(data.user.id);
+
+      return {
+        user,
+        accessToken: data.session?.access_token ?? null,
+        refreshToken: data.session?.refresh_token ?? null,
+        tokenType: 'bearer',
+      };
+    } catch (registerError) {
+      await this.dependencies.supabaseAdmin.auth.admin.deleteUser(data.user.id).catch(() => undefined);
+      throw registerError;
+    }
+  }
+
+  async login(input: LoginAuthInput): Promise<AuthResponseDto> {
+    const { data, error } = await this.dependencies.supabaseAuth.auth.signInWithPassword({
+      email: input.email,
+      password: input.password,
+    });
+
+    if (error || !data.user || !data.session) {
+      throw new HttpError(401, 'Credenciales inválidas.');
+    }
+
+    const user = await this.getUserProfileBySupabaseUserId(data.user.id);
+
+    return {
+      user,
+      accessToken: data.session.access_token,
+      refreshToken: data.session.refresh_token,
+      tokenType: 'bearer',
+    };
+  }
+
+  async getProfileBySupabaseUserId(supabaseUserId: string): Promise<AuthUserDto> {
+    return this.getUserProfileBySupabaseUserId(supabaseUserId);
+  }
+
+  private async getUserProfileBySupabaseUserId(supabaseUserId: string): Promise<AuthUserDto> {
+    const profile = await this.dependencies.userRepository.findBySupabaseUserId(supabaseUserId);
+
+    if (!profile) {
+      throw new HttpError(404, 'El perfil del usuario no está registrado en la aplicación.');
+    }
+
+    return this.mapProfileToDto(profile);
+  }
+
+  private mapProfileToDto(profile: UserProfileWithRoles): AuthUserDto {
+    const roles: RoleDto[] = profile.roles.map((assignment: UserProfileWithRoles['roles'][number]) => ({
+      id: assignment.role.id,
+      code: assignment.role.code as RoleDto['code'],
+      name: assignment.role.name,
+    }));
+
+    return {
+      id: profile.id,
+      supabaseUserId: profile.supabaseUserId,
+      email: profile.email,
+      fullName: profile.fullName,
+      roles,
+      primaryRole: roles[0] ?? null,
+    };
+  }
+}

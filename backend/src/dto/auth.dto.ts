@@ -1,0 +1,41 @@
+import { z } from 'zod';
+
+export const roleCodeSchema = z.enum(['admin', 'medico', 'paciente']);
+
+export const registerAuthSchema = z.object({
+  fullName: z.string().trim().min(3).max(120),
+  email: z.string().trim().email(),
+  password: z.string().min(8).max(72),
+  role: roleCodeSchema,
+});
+
+export const loginAuthSchema = z.object({
+  email: z.string().trim().email(),
+  password: z.string().min(8).max(72),
+});
+
+export type RoleCode = z.infer<typeof roleCodeSchema>;
+export type RegisterAuthInput = z.infer<typeof registerAuthSchema>;
+export type LoginAuthInput = z.infer<typeof loginAuthSchema>;
+
+export interface RoleDto {
+  id: string;
+  code: RoleCode;
+  name: string;
+}
+
+export interface AuthUserDto {
+  id: string;
+  supabaseUserId: string;
+  email: string;
+  fullName: string;
+  roles: RoleDto[];
+  primaryRole: RoleDto | null;
+}
+
+export interface AuthResponseDto {
+  user: AuthUserDto;
+  accessToken: string | null;
+  refreshToken: string | null;
+  tokenType: 'bearer';
+}
