@@ -9,52 +9,92 @@ Aplicación web profesional para demostrar cómo la Inteligencia Artificial pued
 ```
 gemela-ai/
 ├── frontend/     # React + TypeScript + Tailwind CSS
-├── backend/      # Node.js + Express + TypeScript (Fase 2)
-├── database/     # Esquemas y migraciones Prisma (Fase 2)
-└── docs/         # Documentación de arquitectura
+├── backend/      # Node.js + Express + TypeScript + Supabase Auth
+├── database/     # Esquemas y migraciones Prisma
+├── docs/         # Documentación de arquitectura
+└── docker-compose.yml
 ```
 
 ## Requisitos
 
 - Node.js 20+
 - npm 10+
-- PostgreSQL 15+ (Fase 2)
+- Docker (para PostgreSQL local)
+- Proyecto en [Supabase](https://supabase.com) (Auth)
 
-## Fase 1 — Ejecutar el frontend
+## Inicio rápido
+
+### 1. Instalar dependencias
 
 ```bash
-cd frontend
 npm install
+cd frontend && npm install
+cd ../backend && npm install
+```
+
+### 2. Configurar variables de entorno
+
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+
+Completa `backend/.env` con tu `DATABASE_URL` y credenciales de Supabase.
+
+### 3. Levantar PostgreSQL y migrar
+
+```bash
+npm run db:up
+npm run db:migrate
+npm run db:seed
+```
+
+### 4. Ejecutar frontend + backend
+
+```bash
 npm run dev
 ```
 
-La aplicación estará disponible en `http://localhost:5173`.
+- Frontend: `http://localhost:5173`
+- Backend: `http://localhost:4000`
 
-### Credenciales de demo (Fase 1)
+En desarrollo, el frontend usa un **proxy de Vite** hacia `/api` — no necesitas configurar CORS manualmente si dejas `VITE_API_URL` vacío.
 
-| Email              | Contraseña  | Rol        |
-|--------------------|-------------|------------|
-| ana.torres@gemela.ai | demo1234  | Médico     |
-| admin@gemela.ai    | admin1234   | Admin      |
+## Credenciales demo
+
+Tras ejecutar `npm run db:seed`:
+
+| Email                | Contraseña     | Rol       |
+|----------------------|----------------|-----------|
+| ana.torres@gemela.ai | demo1234       | Médico    |
+| maria.garcia@gemela.ai | paciente1234 | Paciente  |
+| admin@gemela.ai      | admin1234      | Admin     |
+
+También puedes registrarte en `/register`.
 
 ## Scripts disponibles
 
-| Comando         | Descripción              |
-|-----------------|--------------------------|
-| `npm run dev`   | Servidor de desarrollo   |
-| `npm run build` | Build de producción      |
-| `npm run preview` | Preview del build      |
-| `npm run lint`  | Linter ESLint            |
+| Comando              | Descripción                              |
+|----------------------|------------------------------------------|
+| `npm run dev`        | Frontend + backend en paralelo         |
+| `npm run dev:frontend` | Solo frontend                          |
+| `npm run dev:backend`  | Solo backend                           |
+| `npm run build`      | Build de producción                      |
+| `npm run db:up`      | Levantar PostgreSQL con Docker           |
+| `npm run db:migrate` | Aplicar migraciones Prisma               |
+| `npm run db:seed`    | Crear usuarios demo en Supabase + DB     |
 
 ## Fases de desarrollo
 
-| Fase | Estado     | Contenido                                      |
-|------|------------|------------------------------------------------|
-| 1    | ✅ Completa | Arquitectura, UI, Login, Dashboard             |
-| 2    | Pendiente  | Backend, API REST, PostgreSQL                  |
-| 3    | Pendiente  | Pacientes, Historial, Gemela Digital           |
-| 4    | Pendiente  | IA, Reportes, Seguridad completa               |
+| Fase | Estado        | Contenido                                      |
+|------|---------------|------------------------------------------------|
+| 1    | ✅ Completa    | Arquitectura, UI, Login, Dashboard             |
+| 2    | 🔄 En progreso | Backend, Auth real, API IA, integración       |
+| 3    | Pendiente     | Pacientes persistentes, Gemela Digital       |
+| 4    | Pendiente     | IA real (OpenAI/Gemini), tests, hardening      |
 
 ## Documentación
 
-Ver [docs/architecture.md](./docs/architecture.md) para decisiones de diseño y patrones aplicados.
+- [Arquitectura](./docs/architecture.md)
+- [Fase 1](./docs/phase-1.md)
+- [Sprint 1 — Integración](./docs/sprint-1.md)

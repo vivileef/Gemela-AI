@@ -12,7 +12,7 @@ export class AiController {
     }
 
     const report = await this.aiService.analyzeAndStore({
-      userProfileId: req.auth.supabaseUserId,
+      userProfileId: req.auth.userProfileId,
       patient: req.body.patient,
     });
 

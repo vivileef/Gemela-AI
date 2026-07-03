@@ -20,7 +20,7 @@ Cada capa depende únicamente de la inmediatamente inferior.
 
 ---
 
-## Fase 1 — Frontend (actual)
+## Fase 1 — Frontend
 
 ### Stack
 
@@ -70,13 +70,13 @@ src/
 - **Border radius:** 12–16px en cards
 - **Inspiración:** Apple Health, Notion, Linear
 
-### Autenticación (Fase 1)
+### Autenticación
 
-Autenticación simulada con Zustand + localStorage. En Fase 4 se reemplazará por JWT real contra el backend.
+Autenticación real vía Supabase Auth + JWT. El frontend consume `/api/auth/login`, `/api/auth/register` y `/api/auth/me`. Los tokens se almacenan en Zustand con persistencia en localStorage.
 
 ---
 
-## Fase 2 — Backend (planificado)
+## Fase 2 — Backend (en progreso)
 
 ```
 backend/

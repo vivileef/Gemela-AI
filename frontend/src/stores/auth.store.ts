@@ -1,24 +1,30 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { authService } from '@/services/auth.service';
-import type { AuthCredentials, User } from '@/types';
+import type { AuthCredentials, RegisterCredentials, User } from '@/types';
 
 interface AuthState {
   user: User | null;
   token: string | null;
+  refreshToken: string | null;
   isLoading: boolean;
+  isHydrating: boolean;
   error: string | null;
   login: (credentials: AuthCredentials) => Promise<void>;
+  register: (credentials: RegisterCredentials) => Promise<void>;
   logout: () => Promise<void>;
+  hydrateSession: () => Promise<void>;
   clearError: () => void;
 }
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       user: null,
       token: null,
+      refreshToken: null,
       isLoading: false,
+      isHydrating: false,
       error: null,
 
       login: async (credentials) => {
@@ -28,6 +34,7 @@ export const useAuthStore = create<AuthState>()(
           set({
             user: response.user,
             token: response.token,
+            refreshToken: response.refreshToken,
             isLoading: false,
           });
         } catch (err) {
@@ -39,10 +46,46 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
+      register: async (credentials) => {
+        set({ isLoading: true, error: null });
+        try {
+          const response = await authService.register(credentials);
+          set({
+            user: response.user,
+            token: response.token,
+            refreshToken: response.refreshToken,
+            isLoading: false,
+          });
+        } catch (err) {
+          set({
+            error: err instanceof Error ? err.message : 'Error al registrarse',
+            isLoading: false,
+          });
+          throw err;
+        }
+      },
+
       logout: async () => {
         set({ isLoading: true });
-        await authService.logout();
-        set({ user: null, token: null, isLoading: false, error: null });
+        const token = get().token;
+        await authService.logout(token).catch(() => undefined);
+        set({ user: null, token: null, refreshToken: null, isLoading: false, error: null });
+      },
+
+      hydrateSession: async () => {
+        const token = get().token;
+
+        if (!token) {
+          return;
+        }
+
+        set({ isHydrating: true });
+        try {
+          const user = await authService.me(token);
+          set({ user, isHydrating: false });
+        } catch {
+          set({ user: null, token: null, refreshToken: null, isHydrating: false });
+        }
       },
 
       clearError: () => set({ error: null }),
@@ -52,6 +95,7 @@ export const useAuthStore = create<AuthState>()(
       partialize: (state) => ({
         user: state.user,
         token: state.token,
+        refreshToken: state.refreshToken,
       }),
     },
   ),

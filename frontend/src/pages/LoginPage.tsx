@@ -11,7 +11,7 @@ import { useAuthStore } from '@/stores/auth.store';
 
 const loginSchema = z.object({
   email: z.string().email('Ingresa un email válido'),
-  password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres'),
+  password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres'),
   rememberMe: z.boolean().optional(),
 });
 
@@ -145,7 +145,10 @@ export function LoginPage() {
 
       <div className="mt-8 space-y-3 rounded-2xl bg-primary-50/80 p-4 text-xs text-primary-700 ring-1 ring-primary-100">
         <p className="font-semibold">Acceso demo</p>
-        <p>Selecciona un perfil para completar automáticamente el formulario.</p>
+        <p>
+          Usa las credenciales creadas con <code className="rounded bg-white px-1">npm run seed:demo</code> en el
+          backend, o regístrate con un nuevo usuario.
+        </p>
         <div className="space-y-2">
           {demoAccounts.map((account) => (
             <button

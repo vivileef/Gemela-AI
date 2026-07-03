@@ -1,36 +1,90 @@
-import { MOCK_PASSWORDS, MOCK_USERS } from '@/data/mock';
-import type { AuthCredentials, AuthResponse } from '@/types';
+import { apiFetch } from '@/lib/api';
+import type {
+  AuthCredentials,
+  AuthResponse,
+  AuthUserDto,
+  RegisterCredentials,
+  User,
+} from '@/types';
 
-const AUTH_DELAY_MS = 800;
+function mapUser(dto: AuthUserDto): User {
+  const primaryRole = dto.primaryRole?.code ?? dto.roles[0]?.code ?? 'paciente';
+
+  return {
+    id: dto.id,
+    email: dto.email,
+    name: dto.fullName,
+    role: primaryRole,
+    roles: dto.roles.map((role) => role.code),
+  };
+}
+
+function mapAuthResponse(dto: {
+  user: AuthUserDto;
+  accessToken: string | null;
+  refreshToken: string | null;
+}): AuthResponse {
+  if (!dto.accessToken) {
+    throw new Error('El servidor no devolvió un token de acceso. Confirma tu correo e intenta de nuevo.');
+  }
+
+  return {
+    user: mapUser(dto.user),
+    token: dto.accessToken,
+    refreshToken: dto.refreshToken,
+  };
+}
 
 /**
- * Capa de servicio de autenticación.
- * Fase 1: simula respuestas con datos mock.
- * Fase 2: se reemplazará por llamadas HTTP al backend.
+ * Capa de servicio de autenticación contra el backend REST.
  */
 export class AuthService {
   async login(credentials: AuthCredentials): Promise<AuthResponse> {
-    await this.simulateNetworkDelay();
+    const data = await apiFetch<{
+      user: AuthUserDto;
+      accessToken: string | null;
+      refreshToken: string | null;
+    }>('/api/auth/login', {
+      method: 'POST',
+      body: {
+        email: credentials.email,
+        password: credentials.password,
+      },
+    });
 
-    const user = MOCK_USERS.find((u) => u.email === credentials.email);
-    const password = MOCK_PASSWORDS[credentials.email];
+    return mapAuthResponse(data);
+  }
 
-    if (!user || password !== credentials.password) {
-      throw new Error('Credenciales inválidas. Verifica tu email y contraseña.');
+  async register(credentials: RegisterCredentials): Promise<AuthResponse> {
+    const data = await apiFetch<{
+      user: AuthUserDto;
+      accessToken: string | null;
+      refreshToken: string | null;
+    }>('/api/auth/register', {
+      method: 'POST',
+      body: credentials,
+    });
+
+    return mapAuthResponse(data);
+  }
+
+  async me(token: string): Promise<User> {
+    const data = await apiFetch<AuthUserDto>('/api/auth/me', {
+      token,
+    });
+
+    return mapUser(data);
+  }
+
+  async logout(token: string | null): Promise<void> {
+    if (!token) {
+      return;
     }
 
-    return {
-      user,
-      token: `mock-jwt-${user.id}-${Date.now()}`,
-    };
-  }
-
-  async logout(): Promise<void> {
-    await this.simulateNetworkDelay(300);
-  }
-
-  private simulateNetworkDelay(ms = AUTH_DELAY_MS): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+    await apiFetch<void>('/api/auth/logout', {
+      method: 'POST',
+      token,
+    });
   }
 }
 

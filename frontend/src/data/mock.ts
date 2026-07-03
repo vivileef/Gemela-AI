@@ -12,18 +12,21 @@ export const MOCK_USERS: User[] = [
     email: 'ana.torres@gemela.ai',
     name: 'Dra. Ana Torres',
     role: 'medico',
+    roles: ['medico'],
   },
   {
     id: '2',
     email: 'maria.garcia@gemela.ai',
     name: 'María José García',
     role: 'paciente',
+    roles: ['paciente'],
   },
   {
     id: '3',
     email: 'admin@gemela.ai',
     name: 'Administrador',
     role: 'admin',
+    roles: ['admin'],
   },
 ];
 

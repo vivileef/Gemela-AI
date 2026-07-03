@@ -1,10 +1,26 @@
 export type UserRole = 'admin' | 'medico' | 'paciente';
 
+export interface RoleDto {
+  id: string;
+  code: UserRole;
+  name: string;
+}
+
+export interface AuthUserDto {
+  id: string;
+  supabaseUserId: string;
+  email: string;
+  fullName: string;
+  roles: RoleDto[];
+  primaryRole: RoleDto | null;
+}
+
 export interface User {
   id: string;
   email: string;
   name: string;
   role: UserRole;
+  roles: UserRole[];
   avatar?: string;
 }
 
@@ -14,9 +30,17 @@ export interface AuthCredentials {
   rememberMe?: boolean;
 }
 
+export interface RegisterCredentials {
+  fullName: string;
+  email: string;
+  password: string;
+  role: UserRole;
+}
+
 export interface AuthResponse {
   user: User;
   token: string;
+  refreshToken: string | null;
 }
 
 export interface DashboardStats {

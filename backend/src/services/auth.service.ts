@@ -33,13 +33,13 @@ export class AuthService {
     }
 
     try {
-      await this.dependencies.userRepository.createProfile({
+      const profile = await this.dependencies.userRepository.createProfile({
         supabaseUserId: data.user.id,
         email: input.email,
         fullName: input.fullName,
       });
 
-      await this.dependencies.userRepository.assignRole(data.user.id, role.id);
+      await this.dependencies.userRepository.assignRole(profile.id, role.id);
 
       const user = await this.getUserProfileBySupabaseUserId(data.user.id);
 

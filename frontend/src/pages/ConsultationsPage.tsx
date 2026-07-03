@@ -20,6 +20,7 @@ export function ConsultationsPage() {
   const [reports, setReports] = useState<AiReport[]>([]);
   const [currentReport, setCurrentReport] = useState<AiReport | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     void loadData();
@@ -31,15 +32,21 @@ export function ConsultationsPage() {
   );
 
   async function loadData() {
-    const [nextPatients, nextReports] = await Promise.all([
-      patientsService.listPatients(),
-      aiService.listReports(),
-    ]);
+    setError(null);
 
-    setPatients(nextPatients);
-    setReports(nextReports);
-    if (!selectedPatientId && nextPatients[0]) {
-      setSelectedPatientId(nextPatients[0].id);
+    try {
+      const [nextPatients, nextReports] = await Promise.all([
+        patientsService.listPatients(),
+        aiService.listReports(),
+      ]);
+
+      setPatients(nextPatients);
+      setReports(nextReports);
+      if (!selectedPatientId && nextPatients[0]) {
+        setSelectedPatientId(nextPatients[0].id);
+      }
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'No fue posible cargar las consultas IA.');
     }
   }
 
@@ -49,11 +56,14 @@ export function ConsultationsPage() {
     }
 
     setIsGenerating(true);
+    setError(null);
     try {
       const report = await aiService.analyzePatient(selectedPatient);
       setCurrentReport(report);
       const nextReports = await aiService.listReports();
       setReports(nextReports);
+    } catch (analyzeError) {
+      setError(analyzeError instanceof Error ? analyzeError.message : 'No fue posible generar el análisis IA.');
     } finally {
       setIsGenerating(false);
     }
@@ -138,6 +148,10 @@ export function ConsultationsPage() {
 
             {selectedPatient ? (
               <div className="space-y-4">
+                {error && (
+                  <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">{error}</div>
+                )}
+
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   <div className="rounded-2xl bg-slate-50 p-4">
                     <p className="text-xs uppercase tracking-wide text-slate-500">Paciente</p>

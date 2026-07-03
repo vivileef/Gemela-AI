@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { LoginPage } from '@/pages/LoginPage';
-import { ComingSoonPage } from '@/pages/ComingSoonPage';
+import { RegisterPage } from '@/pages/RegisterPage';
 import { PatientsPage } from '@/pages/PatientsPage';
 import { DigitalTwinsPage } from '@/pages/DigitalTwinsPage';
 import { ConsultationsPage } from '@/pages/ConsultationsPage';
@@ -18,16 +18,7 @@ export function AppRoutes() {
 
       <Route element={<PublicRoute />}>
         <Route path="/login" element={<LoginPage />} />
-        <Route
-          path="/register"
-          element={
-            <ComingSoonPage
-              title="Registro"
-              phase={2}
-              description="El registro de usuarios estará disponible cuando se implemente el backend en la Fase 2."
-            />
-          }
-        />
+        <Route path="/register" element={<RegisterPage />} />
       </Route>
 
       <Route element={<ProtectedRoute />}>

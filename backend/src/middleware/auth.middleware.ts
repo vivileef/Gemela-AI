@@ -44,6 +44,7 @@ export const authenticateRequest = async (req: Request, _res: Response, next: Ne
   }
 
   req.auth = {
+    userProfileId: profile.id,
     supabaseUserId: data.user.id,
     email: data.user.email ?? '',
     accessToken,
