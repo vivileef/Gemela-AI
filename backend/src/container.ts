@@ -8,11 +8,18 @@ import { AuthService } from './services/auth.service';
 import { PatientService } from './services/patient.service';
 import { createAiStrategy } from './ai/ai.factory';
 import { AiService } from './ai/ai.service';
+import { CalendarRepository } from './repositories/calendar.repository';
+import { MessagesRepository } from './repositories/messages.repository';
+import { SettingsRepository } from './repositories/settings.repository';
+import { ProductivityService } from './services/productivity.service';
 
 const roleRepository = new RoleRepository(supabaseAdmin);
 const userRepository = new UserRepository(supabaseAdmin);
 const patientRepository = new PatientRepository(supabaseAdmin);
 const aiReportRepository = new AiReportRepository(supabaseAdmin);
+const calendarRepository = new CalendarRepository(supabaseAdmin);
+const messagesRepository = new MessagesRepository(supabaseAdmin);
+const settingsRepository = new SettingsRepository(supabaseAdmin);
 const roleService = new RoleService(roleRepository);
 const patientService = new PatientService(patientRepository);
 const aiStrategy = createAiStrategy();
@@ -24,5 +31,11 @@ export const authService = new AuthService({
   userRepository,
   roleService,
 });
+
+export const productivityService = new ProductivityService(
+  calendarRepository,
+  messagesRepository,
+  settingsRepository,
+);
 
 export { roleService, aiService, patientService };

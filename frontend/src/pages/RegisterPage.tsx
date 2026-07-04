@@ -14,15 +14,14 @@ const registerSchema = z.object({
   fullName: z.string().trim().min(3, 'El nombre debe tener al menos 3 caracteres'),
   email: z.string().email('Ingresa un email válido'),
   password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres'),
-  role: z.enum(['admin', 'medico', 'paciente']),
+  role: z.enum(['medico', 'paciente']),
 });
 
 type RegisterForm = z.infer<typeof registerSchema>;
 
-const roleOptions: Array<{ value: UserRole; label: string }> = [
+const roleOptions: Array<{ value: Exclude<UserRole, 'admin'>; label: string }> = [
   { value: 'medico', label: 'Médico' },
   { value: 'paciente', label: 'Paciente' },
-  { value: 'admin', label: 'Administrador' },
 ];
 
 export function RegisterPage() {

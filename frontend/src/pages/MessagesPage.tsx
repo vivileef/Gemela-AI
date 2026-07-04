@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Send, MessageSquare, UserRound } from 'lucide-react';
 import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { productivityService } from '@/services/productivity.service';
 import { useAuthStore } from '@/stores/auth.store';
 import type { ChatMessage, Conversation } from '@/types';
@@ -18,41 +19,96 @@ export function MessagesPage() {
   const [selectedConversationId, setSelectedConversationId] = useState<string>('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSending, setIsSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const nextConversations = productivityService.listConversations();
-    setConversations(nextConversations);
-    if (!selectedConversationId && nextConversations[0]) {
-      setSelectedConversationId(nextConversations[0].id);
+  const loadConversations = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const nextConversations = await productivityService.listConversations();
+      setConversations(nextConversations);
+      setSelectedConversationId((currentId) => {
+        if (currentId && nextConversations.some((conversation) => conversation.id === currentId)) {
+          return currentId;
+        }
+
+        return nextConversations[0]?.id ?? '';
+      });
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'No fue posible cargar las conversaciones.');
+    } finally {
+      setIsLoading(false);
     }
   }, []);
+
+  const loadMessages = useCallback(async (conversationId: string) => {
+    if (!conversationId) {
+      setMessages([]);
+      return;
+    }
+
+    try {
+      const nextMessages = await productivityService.listMessages(conversationId);
+      setMessages(nextMessages);
+      setConversations((currentConversations) =>
+        currentConversations.map((conversation) =>
+          conversation.id === conversationId ? { ...conversation, unread: 0 } : conversation,
+        ),
+      );
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'No fue posible cargar los mensajes.');
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadConversations();
+  }, [loadConversations]);
 
   useEffect(() => {
     if (!selectedConversationId) {
       return;
     }
 
-    setMessages(productivityService.listMessages(selectedConversationId));
-  }, [selectedConversationId]);
+    void loadMessages(selectedConversationId);
+  }, [selectedConversationId, loadMessages]);
 
   const selectedConversation = useMemo(
     () => conversations.find((conversation) => conversation.id === selectedConversationId) ?? null,
     [conversations, selectedConversationId],
   );
 
-  function handleSend() {
+  async function handleSend() {
     if (!selectedConversation || !draft.trim()) {
       return;
     }
 
-    const sender = user?.role === 'paciente' ? 'paciente' : 'medico';
-    productivityService.sendMessage(selectedConversation.id, sender, draft.trim());
-    setMessages(productivityService.listMessages(selectedConversation.id));
-    setDraft('');
+    setIsSending(true);
+    setError(null);
+
+    try {
+      const message = await productivityService.sendMessage(selectedConversation.id, draft.trim());
+      setMessages((currentMessages) => [...currentMessages, message]);
+      setDraft('');
+    } catch (sendError) {
+      setError(sendError instanceof Error ? sendError.message : 'No fue posible enviar el mensaje.');
+    } finally {
+      setIsSending(false);
+    }
   }
 
   return (
     <AppLayout title="Mensajes">
+      <PageErrorBanner error={error} onRetry={() => void loadConversations()} />
+
+      {isLoading ? (
+        <div className="rounded-2xl border border-slate-100 bg-white px-6 py-12 text-center text-sm text-slate-500">
+          Cargando mensajes...
+        </div>
+      ) : (
+        <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <div className="flex items-center justify-between">
@@ -119,6 +175,10 @@ export function MessagesPage() {
                 </div>
               </button>
             ))}
+
+            {!conversations.length && (
+              <p className="text-sm text-slate-500">No hay conversaciones disponibles.</p>
+            )}
           </div>
         </Card>
 
@@ -156,14 +216,17 @@ export function MessagesPage() {
                 rows={3}
                 placeholder="Escribe un mensaje breve y claro..."
                 className="flex-1 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                disabled={!selectedConversation || isSending}
               />
-              <Button onClick={handleSend} className="self-end">
+              <Button onClick={() => void handleSend()} className="self-end" disabled={!selectedConversation || isSending} isLoading={isSending}>
                 Enviar
               </Button>
             </div>
           </div>
         </Card>
       </div>
+        </>
+      )}
     </AppLayout>
   );
 }

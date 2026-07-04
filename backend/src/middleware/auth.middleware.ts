@@ -55,6 +55,7 @@ export const authenticateRequest = async (req: Request, _res: Response, next: Ne
     userProfileId: profile.id,
     supabaseUserId: data.user.id,
     email: data.user.email ?? '',
+    fullName: profile.full_name ?? data.user.email ?? '',
     accessToken,
     roles: (roles ?? [])
       .map((assignment) => {

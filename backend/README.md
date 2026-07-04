@@ -17,7 +17,10 @@ Copia `.env.example` a `.env` y completa:
 | `SUPABASE_ANON_KEY` | Clave anónima |
 | `SUPABASE_SERVICE_ROLE_KEY` | Clave de servicio (solo backend) |
 | `CORS_ORIGIN` | Origen del frontend (default: `http://localhost:5173`) |
-| `AI_PROVIDER` | `openai` o `gemini` (análisis simulado por ahora) |
+| `AI_PROVIDER` | `openai` o `gemini` |
+| `AI_MODE` | `mock` (local) o `live` (llamadas reales) |
+| `OPENAI_API_KEY` | Requerida si `AI_MODE=live` y `AI_PROVIDER=openai` |
+| `GEMINI_API_KEY` | Requerida si `AI_MODE=live` y `AI_PROVIDER=gemini` |
 
 ## Scripts
 
@@ -26,6 +29,7 @@ Copia `.env.example` a `.env` y completa:
 | `npm run dev` | Servidor con hot reload |
 | `npm run build` | Compilar TypeScript |
 | `npm run start` | Ejecutar build de producción |
+| `npm run test` | Ejecutar tests unitarios |
 | `npm run seed:demo` | Crear usuarios demo |
 
 ## Endpoints principales

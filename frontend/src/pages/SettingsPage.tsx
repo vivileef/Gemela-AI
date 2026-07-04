@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, BellRing, Palette, UserCog } from 'lucide-react';
 import { AppLayout } from '@/layouts/AppLayout';
@@ -6,24 +6,65 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { productivityService } from '@/services/productivity.service';
 import { useAuthStore } from '@/stores/auth.store';
 import type { UserSettings } from '@/types';
 
+const defaultSettings: UserSettings = {
+  displayName: '',
+  roleLabel: 'Usuario',
+  email: '',
+  notifications: true,
+  emailUpdates: true,
+  compactMode: false,
+  accent: 'purple',
+};
+
 export function SettingsPage() {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
-  const isLoading = useAuthStore((state) => state.isLoading);
+  const isLoadingAuth = useAuthStore((state) => state.isLoading);
   const navigate = useNavigate();
-  const [settings, setSettings] = useState<UserSettings>(productivityService.getSettings());
+  const [settings, setSettings] = useState<UserSettings>(defaultSettings);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    setSettings(productivityService.getSettings());
+  const loadSettings = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const nextSettings = await productivityService.getSettings();
+      setSettings(nextSettings);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'No fue posible cargar la configuración.');
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    void loadSettings();
+  }, [loadSettings]);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    productivityService.saveSettings(settings);
+    setIsSaving(true);
+    setError(null);
+    setSaveMessage(null);
+
+    try {
+      const savedSettings = await productivityService.saveSettings(settings);
+      setSettings(savedSettings);
+      setSaveMessage('Configuración guardada correctamente.');
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'No fue posible guardar la configuración.');
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   async function handleLogout() {
@@ -33,6 +74,20 @@ export function SettingsPage() {
 
   return (
     <AppLayout title="Configuración">
+      <PageErrorBanner error={error} onRetry={() => void loadSettings()} />
+
+      {saveMessage && (
+        <div className="mb-4 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          {saveMessage}
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="rounded-2xl border border-slate-100 bg-white px-6 py-12 text-center text-sm text-slate-500">
+          Cargando configuración...
+        </div>
+      ) : (
+        <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <div className="flex items-center justify-between">
@@ -76,7 +131,7 @@ export function SettingsPage() {
         <Card padding="lg" className="h-fit">
           <CardHeader title="Cuenta" subtitle="Ajusta el perfil visible en la aplicación." />
 
-          <form className="space-y-4" onSubmit={handleSubmit}>
+          <form className="space-y-4" onSubmit={(event) => void handleSubmit(event)}>
             <Input
               label="Nombre visible"
               value={settings.displayName}
@@ -99,10 +154,13 @@ export function SettingsPage() {
               >
                 <option value="Médico">Médico</option>
                 <option value="Paciente">Paciente</option>
+                <option value="Administrador">Administrador</option>
               </select>
             </label>
 
-            <Button type="submit" className="w-full">Guardar cambios</Button>
+            <Button type="submit" className="w-full" isLoading={isSaving} disabled={isSaving}>
+              Guardar cambios
+            </Button>
           </form>
         </Card>
 
@@ -173,7 +231,7 @@ export function SettingsPage() {
               type="button"
               variant="secondary"
               className="mt-6 w-full border-white/20 bg-white/10 text-white hover:bg-white/20"
-              isLoading={isLoading}
+              isLoading={isLoadingAuth}
               onClick={() => void handleLogout()}
             >
               Cerrar sesión
@@ -181,6 +239,8 @@ export function SettingsPage() {
           </div>
         </Card>
       </div>
+        </>
+      )}
     </AppLayout>
   );
 }

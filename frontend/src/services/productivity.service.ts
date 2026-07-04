@@ -1,188 +1,219 @@
-import type {
-  CalendarEvent,
-  ChatMessage,
-  Conversation,
-  ManualReport,
-  ReportCategory,
-  UserSettings,
-} from '@/types';
+import { apiFetch, ApiError } from '@/lib/api';
+import { getAuthToken, mapServiceError } from '@/services/service.utils';
+import type { CalendarEvent, ChatMessage, Conversation, EventStatus, UserSettings } from '@/types';
 
-const REPORTS_KEY = 'gemela-manual-reports-v1';
-const EVENTS_KEY = 'gemela-calendar-events-v1';
-const CONVERSATIONS_KEY = 'gemela-conversations-v1';
-const MESSAGES_KEY = 'gemela-messages-v1';
-const SETTINGS_KEY = 'gemela-settings-v1';
-
-const defaultReports: ManualReport[] = [
-  {
-    id: 'report-1',
-    patientName: 'María José García',
-    title: 'Seguimiento preventivo mensual',
-    category: 'seguimiento',
-    summary: 'Control estable, sin cambios relevantes y con énfasis en hábitos saludables.',
-    risks: ['IMC dentro de rango normal', 'Ciclo menstrual regular', 'Sin alertas clínicas'],
-    recommendations: ['Mantener hidratación', 'Registrar síntomas nuevos', 'Revisión preventiva en 30 días'],
-    score: 92,
-    createdAt: '2026-06-25T10:00:00.000Z',
-    createdByRole: 'medico',
-  },
-  {
-    id: 'report-2',
-    patientName: 'Laura Méndez',
-    title: 'Reporte de vigilancia metabólica',
-    category: 'consulta',
-    summary: 'Se detecta tendencia a control de peso y se refuerza seguimiento del ciclo.',
-    risks: ['IMC en observación', 'Ciclo irregular', 'Presión arterial estable'],
-    recommendations: ['Actividad física suave', 'Monitoreo de peso', 'Control clínico trimestral'],
-    score: 76,
-    createdAt: '2026-06-23T13:20:00.000Z',
-    createdByRole: 'medico',
-  },
-];
-
-const defaultEvents: CalendarEvent[] = [
-  {
-    id: 'event-1',
-    title: 'Control preventivo',
-    patientName: 'María José García',
-    date: '2026-06-30',
-    time: '09:30',
-    location: 'Consultorio 2',
-    status: 'programada',
-    notes: 'Revisar síntomas y cerrar seguimiento mensual.',
-  },
-  {
-    id: 'event-2',
-    title: 'Lectura de análisis',
-    patientName: 'Laura Méndez',
-    date: '2026-07-01',
-    time: '11:00',
-    location: 'Sala virtual',
-    status: 'pendiente',
-    notes: 'Confirmar cambios recientes y ajustar recomendaciones.',
-  },
-];
-
-const defaultConversations: Conversation[] = [
-  { id: 'conv-1', name: 'María José García', role: 'paciente', unread: 2 },
-  { id: 'conv-2', name: 'Dra. Ana Torres', role: 'medico', unread: 0 },
-  { id: 'conv-3', name: 'Equipo de laboratorio', role: 'sistema', unread: 0 },
-];
-
-const defaultMessages: ChatMessage[] = [
-  {
-    id: 'msg-1',
-    conversationId: 'conv-1',
-    sender: 'paciente',
-    content: 'Doctora, he notado cambios leves en el ciclo esta semana.',
-    createdAt: '2026-06-29T08:15:00.000Z',
-  },
-  {
-    id: 'msg-2',
-    conversationId: 'conv-1',
-    sender: 'medico',
-    content: 'Gracias por avisar. Registra la fecha y cualquier síntoma asociado.',
-    createdAt: '2026-06-29T08:30:00.000Z',
-  },
-];
-
-const defaultSettings: UserSettings = {
-  displayName: 'Dra. Ana Torres',
-  roleLabel: 'Médico',
-  email: 'ana.torres@gemela.ai',
-  notifications: true,
-  emailUpdates: true,
-  compactMode: false,
-  accent: 'purple',
-};
-
-function readJson<T>(key: string, fallback: T): T {
-  if (typeof window === 'undefined') {
-    return fallback;
-  }
-
-  const serialized = window.localStorage.getItem(key);
-
-  if (!serialized) {
-    return fallback;
-  }
-
-  try {
-    return JSON.parse(serialized) as T;
-  } catch {
-    return fallback;
+export class ProductivityServiceError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ProductivityServiceError';
   }
 }
 
-function writeJson<T>(key: string, value: T): void {
-  if (typeof window === 'undefined') {
-    return;
-  }
-
-  window.localStorage.setItem(key, JSON.stringify(value));
+interface CalendarEventDto {
+  id: string;
+  patientId: string | null;
+  patientName: string;
+  title: string;
+  date: string;
+  time: string;
+  location: string;
+  status: EventStatus;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
-function ensureDefaults<T>(key: string, fallback: T): T {
-  const existing = readJson(key, null as T | null);
-
-  if (!existing) {
-    writeJson(key, fallback);
-    return fallback;
-  }
-
-  return existing;
+interface ConversationDto {
+  id: string;
+  name: string;
+  role: Conversation['role'];
+  unread: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
-export const productivityService = {
-  listReports(): ManualReport[] {
-    return ensureDefaults(REPORTS_KEY, defaultReports);
-  },
-  saveReport(report: Omit<ManualReport, 'id' | 'createdAt'>): ManualReport {
-    const nextReport: ManualReport = {
-      ...report,
-      id: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-    };
-    const reports = [nextReport, ...this.listReports()];
-    writeJson(REPORTS_KEY, reports);
-    return nextReport;
-  },
-  listEvents(): CalendarEvent[] {
-    return ensureDefaults(EVENTS_KEY, defaultEvents);
-  },
-  saveEvent(event: Omit<CalendarEvent, 'id'>): CalendarEvent {
-    const nextEvent: CalendarEvent = {
-      ...event,
-      id: crypto.randomUUID(),
-    };
-    const events = [nextEvent, ...this.listEvents()];
-    writeJson(EVENTS_KEY, events);
-    return nextEvent;
-  },
-  listConversations(): Conversation[] {
-    return ensureDefaults(CONVERSATIONS_KEY, defaultConversations);
-  },
-  listMessages(conversationId: string): ChatMessage[] {
-    return readJson<ChatMessage[]>(MESSAGES_KEY, defaultMessages).filter((message) => message.conversationId === conversationId);
-  },
-  sendMessage(conversationId: string, sender: ChatMessage['sender'], content: string): ChatMessage {
-    const message: ChatMessage = {
-      id: crypto.randomUUID(),
-      conversationId,
-      sender,
-      content,
-      createdAt: new Date().toISOString(),
-    };
-    const messages = [message, ...readJson<ChatMessage[]>(MESSAGES_KEY, defaultMessages)];
-    writeJson(MESSAGES_KEY, messages);
-    return message;
-  },
-  getSettings(): UserSettings {
-    return ensureDefaults(SETTINGS_KEY, defaultSettings);
-  },
-  saveSettings(settings: UserSettings): UserSettings {
-    writeJson(SETTINGS_KEY, settings);
-    return settings;
-  },
-  reportCategories: ['seguimiento', 'consulta', 'laboratorio', 'observacion'] as ReportCategory[],
-};
+interface ChatMessageDto {
+  id: string;
+  conversationId: string;
+  sender: ChatMessage['sender'];
+  content: string;
+  createdAt: string;
+}
+
+function mapCalendarEvent(event: CalendarEventDto): CalendarEvent {
+  return {
+    id: event.id,
+    title: event.title,
+    patientName: event.patientName,
+    date: event.date,
+    time: event.time,
+    location: event.location,
+    status: event.status,
+    notes: event.notes,
+  };
+}
+
+function mapConversation(conversation: ConversationDto): Conversation {
+  return {
+    id: conversation.id,
+    name: conversation.name,
+    role: conversation.role,
+    unread: conversation.unread,
+  };
+}
+
+function mapMessage(message: ChatMessageDto): ChatMessage {
+  return {
+    id: message.id,
+    conversationId: message.conversationId,
+    sender: message.sender,
+    content: message.content,
+    createdAt: message.createdAt,
+  };
+}
+
+export class ProductivityService {
+  async listEvents(): Promise<CalendarEvent[]> {
+    const token = getAuthToken();
+
+    if (!token) {
+      return [];
+    }
+
+    try {
+      const events = await apiFetch<CalendarEventDto[]>('/api/calendar/events', { token });
+      return events.map(mapCalendarEvent);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        throw new ProductivityServiceError('Tu sesión expiró. Vuelve a iniciar sesión.');
+      }
+
+      mapServiceError(error, 'No fue posible cargar los eventos del calendario.', ProductivityServiceError);
+    }
+  }
+
+  async createEvent(
+    event: Omit<CalendarEvent, 'id'> & { patientId?: string },
+  ): Promise<CalendarEvent> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new ProductivityServiceError('Debes iniciar sesión para crear eventos.');
+    }
+
+    try {
+      const created = await apiFetch<CalendarEventDto>('/api/calendar/events', {
+        method: 'POST',
+        token,
+        body: {
+          patientId: event.patientId,
+          patientName: event.patientName,
+          title: event.title,
+          date: event.date,
+          time: event.time,
+          location: event.location,
+          status: event.status,
+          notes: event.notes,
+        },
+      });
+
+      return mapCalendarEvent(created);
+    } catch (error) {
+      mapServiceError(error, 'No fue posible guardar el evento.', ProductivityServiceError);
+    }
+  }
+
+  async listConversations(): Promise<Conversation[]> {
+    const token = getAuthToken();
+
+    if (!token) {
+      return [];
+    }
+
+    try {
+      const conversations = await apiFetch<ConversationDto[]>('/api/messages/conversations', { token });
+      return conversations.map(mapConversation);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        throw new ProductivityServiceError('Tu sesión expiró. Vuelve a iniciar sesión.');
+      }
+
+      mapServiceError(error, 'No fue posible cargar las conversaciones.', ProductivityServiceError);
+    }
+  }
+
+  async listMessages(conversationId: string): Promise<ChatMessage[]> {
+    const token = getAuthToken();
+
+    if (!token) {
+      return [];
+    }
+
+    try {
+      const messages = await apiFetch<ChatMessageDto[]>(
+        `/api/messages/conversations/${conversationId}/messages`,
+        { token },
+      );
+      return messages.map(mapMessage);
+    } catch (error) {
+      mapServiceError(error, 'No fue posible cargar los mensajes.', ProductivityServiceError);
+    }
+  }
+
+  async sendMessage(conversationId: string, content: string): Promise<ChatMessage> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new ProductivityServiceError('Debes iniciar sesión para enviar mensajes.');
+    }
+
+    try {
+      const message = await apiFetch<ChatMessageDto>(
+        `/api/messages/conversations/${conversationId}/messages`,
+        {
+          method: 'POST',
+          token,
+          body: { content },
+        },
+      );
+
+      return mapMessage(message);
+    } catch (error) {
+      mapServiceError(error, 'No fue posible enviar el mensaje.', ProductivityServiceError);
+    }
+  }
+
+  async getSettings(): Promise<UserSettings> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new ProductivityServiceError('Debes iniciar sesión para cargar la configuración.');
+    }
+
+    try {
+      return await apiFetch<UserSettings>('/api/settings', { token });
+    } catch (error) {
+      mapServiceError(error, 'No fue posible cargar la configuración.', ProductivityServiceError);
+    }
+  }
+
+  async saveSettings(settings: UserSettings): Promise<UserSettings> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new ProductivityServiceError('Debes iniciar sesión para guardar la configuración.');
+    }
+
+    try {
+      return await apiFetch<UserSettings>('/api/settings', {
+        method: 'PUT',
+        token,
+        body: settings,
+      });
+    } catch (error) {
+      mapServiceError(error, 'No fue posible guardar la configuración.', ProductivityServiceError);
+    }
+  }
+}
+
+export const productivityService = new ProductivityService();

@@ -48,6 +48,10 @@ npm run db:seed
 
 Antes de arrancar el backend, abre [database/supabase-schema.sql](database/supabase-schema.sql) y ejecútalo en el SQL editor de Supabase.
 
+Si ya tienes el esquema base, puedes aplicar solo la migración de productividad con [database/migrations/002_productivity_tables.sql](database/migrations/002_productivity_tables.sql).
+
+Para hardening (Sprint C), aplica también [database/migrations/003_rls_policies.sql](database/migrations/003_rls_policies.sql).
+
 ### 4. Ejecutar frontend + backend
 
 ```bash
@@ -79,6 +83,7 @@ También puedes registrarte en `/register`.
 | `npm run dev:frontend` | Solo frontend                          |
 | `npm run dev:backend`  | Solo backend                           |
 | `npm run build`      | Build de producción                      |
+| `npm run test`       | Tests backend + frontend                 |
 | `npm run db:seed`    | Crear usuarios demo en Supabase + DB     |
 
 ## Fases de desarrollo
@@ -88,7 +93,8 @@ También puedes registrarte en `/register`.
 | 1    | ✅ Completa    | Arquitectura, UI, Login, Dashboard             |
 | 2    | ✅ Completa    | Backend, Auth real, roles, sesión persistente   |
 | 3    | ✅ Completa    | Pacientes persistentes, Gemela Digital, reportes IA unificados |
-| 4    | Pendiente     | IA real (OpenAI/Gemini), tests, hardening      |
+| 4    | ✅ Completa    | Calendario, mensajes y configuración persistentes en API       |
+| 5    | ✅ Completa    | RLS, tests, CI/CD, IA live (OpenAI/Gemini), registro sin admin |
 
 ## Documentación
 

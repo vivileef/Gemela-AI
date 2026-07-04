@@ -12,6 +12,7 @@ import {
 } from '@/services/patients.service';
 import { productivityService } from '@/services/productivity.service';
 import type { CalendarEvent, EventStatus, Patient } from '@/types';
+import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 
 const statusLabel: Record<EventStatus, string> = {
   programada: 'Programada',
@@ -77,6 +78,8 @@ export function CalendarPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
     title: '',
@@ -88,16 +91,20 @@ export function CalendarPage() {
     notes: '',
   });
 
-  const loadEvents = useCallback(async (preferredEventId?: string) => {
+  const loadEvents = useCallback(async (preferredEventId?: string, showLoading = true) => {
+    if (showLoading) {
+      setIsLoading(true);
+    }
     setError(null);
 
     try {
-      const nextPatients = await patientsService.listPatients();
+      const [nextPatients, manualEvents] = await Promise.all([
+        patientsService.listPatients(),
+        productivityService.listEvents(),
+      ]);
       const patientNames = new Set(nextPatients.map((patient) => patient.fullName));
-      const manualEvents = productivityService
-        .listEvents()
-        .filter((eventItem) => patientNames.has(eventItem.patientName));
-      const nextEvents = sortEvents([...buildPatientEvents(nextPatients), ...manualEvents]);
+      const filteredManualEvents = manualEvents.filter((eventItem) => patientNames.has(eventItem.patientName));
+      const nextEvents = sortEvents([...buildPatientEvents(nextPatients), ...filteredManualEvents]);
 
       setPatients(nextPatients);
       setEvents(nextEvents);
@@ -122,6 +129,10 @@ export function CalendarPage() {
       });
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'No fue posible cargar el calendario.');
+    } finally {
+      if (showLoading) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
@@ -166,27 +177,42 @@ export function CalendarPage() {
       return;
     }
 
-    const createdEvent = productivityService.saveEvent(form);
-    await loadEvents(createdEvent.id);
-    setForm({
-      title: '',
-      patientName: patients[0]?.fullName ?? '',
-      date: new Date().toISOString().slice(0, 10),
-      time: '09:00',
-      location: 'Consultorio 2',
-      status: 'programada',
-      notes: '',
-    });
+    setIsSaving(true);
+    setError(null);
+
+    try {
+      const selectedPatient = patients.find((patient) => patient.fullName === form.patientName);
+      const createdEvent = await productivityService.createEvent({
+        ...form,
+        patientId: selectedPatient?.id,
+      });
+      await loadEvents(createdEvent.id, false);
+      setForm({
+        title: '',
+        patientName: patients[0]?.fullName ?? '',
+        date: new Date().toISOString().slice(0, 10),
+        time: '09:00',
+        location: 'Consultorio 2',
+        status: 'programada',
+        notes: '',
+      });
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'No fue posible guardar el evento.');
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return (
     <AppLayout title="Calendario">
-      {error && (
-        <div className="mb-4 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      <PageErrorBanner error={error} onRetry={() => void loadEvents()} />
 
+      {isLoading ? (
+        <div className="rounded-2xl border border-slate-100 bg-white px-6 py-12 text-center text-sm text-slate-500">
+          Cargando calendario...
+        </div>
+      ) : (
+        <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <div className="flex items-center justify-between">
@@ -306,7 +332,7 @@ export function CalendarPage() {
                 className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
               />
             </label>
-            <Button type="submit" className="w-full" disabled={!patients.length}>
+            <Button type="submit" className="w-full" disabled={!patients.length || isSaving} isLoading={isSaving}>
               Guardar evento
             </Button>
           </form>
@@ -394,6 +420,8 @@ export function CalendarPage() {
           </Card>
         </div>
       </div>
+        </>
+      )}
     </AppLayout>
   );
 }

@@ -5,6 +5,9 @@ import { UserRepository } from '../repositories/user.repository';
 import { PatientRepository } from '../repositories/patient.repository';
 import { RoleService } from '../services/role.service';
 import { PatientService } from '../services/patient.service';
+import { CalendarRepository } from '../repositories/calendar.repository';
+import { MessagesRepository } from '../repositories/messages.repository';
+import { SettingsRepository } from '../repositories/settings.repository';
 
 interface DemoUser {
   email: string;
@@ -187,10 +190,114 @@ async function ensureDemoPatients(patientService: PatientService, medicoEmail: s
   }
 }
 
+async function ensureDemoProductivity(
+  medicoProfileId: string,
+  calendarRepository: CalendarRepository,
+  messagesRepository: MessagesRepository,
+  settingsRepository: SettingsRepository,
+  userRepository: UserRepository,
+): Promise<void> {
+  const existingEvents = await calendarRepository.findManyByOwner(medicoProfileId);
+
+  if (existingEvents.length === 0) {
+    await calendarRepository.create(medicoProfileId, {
+      patientName: 'Ana Torres',
+      title: 'Control preventivo',
+      date: '2026-06-30',
+      time: '09:30',
+      location: 'Consultorio 2',
+      status: 'programada',
+      notes: 'Revisar síntomas y cerrar seguimiento mensual.',
+    });
+    await calendarRepository.create(medicoProfileId, {
+      patientName: 'Laura Méndez',
+      title: 'Lectura de análisis',
+      date: '2026-07-01',
+      time: '11:00',
+      location: 'Sala virtual',
+      status: 'pendiente',
+      notes: 'Confirmar cambios recientes y ajustar recomendaciones.',
+    });
+    console.log('Created demo calendar events.');
+  }
+
+  const medicoConversations = await messagesRepository.findConversationsByOwner(medicoProfileId);
+
+  if (medicoConversations.length === 0) {
+    const conv1 = await messagesRepository.seedConversation(medicoProfileId, 'Ana Torres', 'paciente', 2);
+    await messagesRepository.seedMessage(
+      conv1.id,
+      'paciente',
+      'Doctora, he notado cambios leves en el ciclo esta semana.',
+      '2026-06-29T08:15:00.000Z',
+    );
+    await messagesRepository.seedMessage(
+      conv1.id,
+      'medico',
+      'Gracias por avisar. Registra la fecha y cualquier síntoma asociado.',
+      '2026-06-29T08:30:00.000Z',
+    );
+    const conv2 = await messagesRepository.seedConversation(medicoProfileId, 'Equipo de laboratorio', 'sistema');
+    await messagesRepository.seedMessage(
+      conv2.id,
+      'sistema',
+      'Resultados de laboratorio disponibles para revisión.',
+      '2026-06-28T14:00:00.000Z',
+    );
+    console.log('Created demo conversations for medico.');
+  }
+
+  for (const demoUser of demoUsers) {
+    const supabaseUserId = await findSupabaseUserIdByEmail(demoUser.email);
+
+    if (!supabaseUserId) {
+      continue;
+    }
+
+    const profile = await userRepository.findBySupabaseUserId(supabaseUserId);
+
+    if (!profile) {
+      continue;
+    }
+
+    const existingSettings = await settingsRepository.findByUserProfileId(profile.id);
+
+    if (!existingSettings) {
+      const roleLabel = demoUser.role === 'medico' ? 'Médico' : demoUser.role === 'paciente' ? 'Paciente' : 'Administrador';
+      await settingsRepository.createDefaults(profile.id, demoUser.fullName, demoUser.email, roleLabel);
+      console.log(`Created demo settings for ${demoUser.email}.`);
+    }
+  }
+
+  const pacienteSupabaseId = await findSupabaseUserIdByEmail('maria.garcia@gemela.ai');
+
+  if (pacienteSupabaseId) {
+    const pacienteProfile = await userRepository.findBySupabaseUserId(pacienteSupabaseId);
+
+    if (pacienteProfile) {
+      const pacienteConversations = await messagesRepository.findConversationsByOwner(pacienteProfile.id);
+
+      if (pacienteConversations.length === 0) {
+        const conv = await messagesRepository.seedConversation(pacienteProfile.id, 'Dra. Ana Torres', 'medico');
+        await messagesRepository.seedMessage(
+          conv.id,
+          'medico',
+          'Hola, recuerda registrar cualquier cambio en tu ciclo o síntomas nuevos.',
+          '2026-06-29T08:30:00.000Z',
+        );
+        console.log('Created demo conversations for paciente.');
+      }
+    }
+  }
+}
+
 async function main(): Promise<void> {
   const roleRepository = new RoleRepository(supabaseAdmin);
   const userRepository = new UserRepository(supabaseAdmin);
   const patientRepository = new PatientRepository(supabaseAdmin);
+  const calendarRepository = new CalendarRepository(supabaseAdmin);
+  const messagesRepository = new MessagesRepository(supabaseAdmin);
+  const settingsRepository = new SettingsRepository(supabaseAdmin);
   const roleService = new RoleService(roleRepository);
   const patientService = new PatientService(patientRepository);
 
@@ -201,6 +308,21 @@ async function main(): Promise<void> {
   }
 
   await ensureDemoPatients(patientService, 'ana.torres@gemela.ai', userRepository);
+
+  const medicoSupabaseId = await findSupabaseUserIdByEmail('ana.torres@gemela.ai');
+  const medicoProfile = medicoSupabaseId
+    ? await userRepository.findBySupabaseUserId(medicoSupabaseId)
+    : null;
+
+  if (medicoProfile) {
+    await ensureDemoProductivity(
+      medicoProfile.id,
+      calendarRepository,
+      messagesRepository,
+      settingsRepository,
+      userRepository,
+    );
+  }
 
   console.log('Demo users and patients ready.');
 }

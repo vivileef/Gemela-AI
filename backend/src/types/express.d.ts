@@ -7,6 +7,7 @@ declare global {
         userProfileId: string;
         supabaseUserId: string;
         email: string;
+        fullName: string;
         accessToken: string;
         roles: string[];
         primaryRole: string | null;

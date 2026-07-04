@@ -1,12 +1,13 @@
 import { z } from 'zod';
 
 export const roleCodeSchema = z.enum(['admin', 'medico', 'paciente']);
+export const publicRegisterRoleSchema = z.enum(['medico', 'paciente']);
 
 export const registerAuthSchema = z.object({
   fullName: z.string().trim().min(3).max(120),
   email: z.string().trim().email(),
   password: z.string().min(8).max(72),
-  role: roleCodeSchema,
+  role: publicRegisterRoleSchema,
 });
 
 export const loginAuthSchema = z.object({
