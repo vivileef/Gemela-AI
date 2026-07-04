@@ -1,5 +1,5 @@
 import { apiFetch, ApiError } from '@/lib/api';
-import { useAuthStore } from '@/stores/auth.store';
+import { getAuthToken, mapServiceError } from '@/services/service.utils';
 import type { AiReport, Patient } from '@/types';
 
 export class AiServiceError extends Error {
@@ -7,22 +7,6 @@ export class AiServiceError extends Error {
     super(message);
     this.name = 'AiServiceError';
   }
-}
-
-function getAuthToken(): string | null {
-  return useAuthStore.getState().token;
-}
-
-function mapApiError(error: unknown, fallback: string): never {
-  if (error instanceof ApiError) {
-    throw new AiServiceError(error.message);
-  }
-
-  if (error instanceof Error) {
-    throw new AiServiceError(error.message);
-  }
-
-  throw new AiServiceError(fallback);
 }
 
 export class AiService {
@@ -40,7 +24,7 @@ export class AiService {
         body: { patientId: patient.id },
       });
     } catch (error) {
-      mapApiError(error, 'No fue posible generar el análisis IA.');
+      mapServiceError(error, 'No fue posible generar el análisis IA.', AiServiceError);
     }
   }
 
@@ -58,7 +42,7 @@ export class AiService {
         throw new AiServiceError('Tu sesión expiró. Vuelve a iniciar sesión.');
       }
 
-      mapApiError(error, 'No fue posible cargar los reportes IA.');
+      mapServiceError(error, 'No fue posible cargar los reportes IA.', AiServiceError);
     }
   }
 
@@ -76,7 +60,7 @@ export class AiService {
         return null;
       }
 
-      mapApiError(error, 'No fue posible cargar el reporte IA.');
+      mapServiceError(error, 'No fue posible cargar el reporte IA.', AiServiceError);
     }
   }
 }

@@ -1,5 +1,5 @@
 import { apiFetch, ApiError } from '@/lib/api';
-import { useAuthStore } from '@/stores/auth.store';
+import { getAuthToken, mapServiceError } from '@/services/service.utils';
 import type { DigitalTwinSummary, HistoryCategory, Patient } from '@/types';
 
 export class PatientsServiceError extends Error {
@@ -34,21 +34,6 @@ interface HistoryInput {
   notes: string;
 }
 
-function getAuthToken(): string | null {
-  return useAuthStore.getState().token;
-}
-
-function mapApiError(error: unknown, fallback: string): never {
-  if (error instanceof ApiError) {
-    throw new PatientsServiceError(error.message);
-  }
-
-  if (error instanceof Error) {
-    throw new PatientsServiceError(error.message);
-  }
-
-  throw new PatientsServiceError(fallback);
-}
 
 class PatientsService {
   async listPatients(): Promise<Patient[]> {
@@ -61,7 +46,7 @@ class PatientsService {
     try {
       return await apiFetch<Patient[]>('/api/patients', { token });
     } catch (error) {
-      mapApiError(error, 'No fue posible cargar los pacientes.');
+      mapServiceError(error, 'No fue posible cargar los pacientes.', PatientsServiceError);
     }
   }
 
@@ -79,7 +64,7 @@ class PatientsService {
         return undefined;
       }
 
-      mapApiError(error, 'No fue posible cargar el paciente.');
+      mapServiceError(error, 'No fue posible cargar el paciente.', PatientsServiceError);
     }
   }
 
@@ -105,7 +90,7 @@ class PatientsService {
         body: input,
       });
     } catch (error) {
-      mapApiError(error, 'No fue posible guardar el paciente.');
+      mapServiceError(error, 'No fue posible guardar el paciente.', PatientsServiceError);
     }
   }
 
@@ -122,7 +107,7 @@ class PatientsService {
         token,
       });
     } catch (error) {
-      mapApiError(error, 'No fue posible eliminar el paciente.');
+      mapServiceError(error, 'No fue posible eliminar el paciente.', PatientsServiceError);
     }
   }
 
@@ -140,7 +125,7 @@ class PatientsService {
         body: input,
       });
     } catch (error) {
-      mapApiError(error, 'No fue posible registrar el historial.');
+      mapServiceError(error, 'No fue posible registrar el historial.', PatientsServiceError);
     }
   }
 
@@ -154,7 +139,7 @@ class PatientsService {
     try {
       return await apiFetch<DigitalTwinSummary>(`/api/patients/${patientId}/twin-summary`, { token });
     } catch (error) {
-      mapApiError(error, 'No fue posible cargar la gemela digital.');
+      mapServiceError(error, 'No fue posible cargar la gemela digital.', PatientsServiceError);
     }
   }
 }
