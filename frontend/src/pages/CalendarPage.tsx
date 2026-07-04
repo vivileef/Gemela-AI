@@ -1,12 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Calendar as CalendarIcon, Clock3, MapPin, Plus } from 'lucide-react';
 import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import {
+  PATIENTS_CHANGED_EVENT,
+  isPatientsChangedStorageEvent,
+  patientsService,
+} from '@/services/patients.service';
 import { productivityService } from '@/services/productivity.service';
-import type { CalendarEvent, EventStatus } from '@/types';
+import type { CalendarEvent, EventStatus, Patient } from '@/types';
 
 const statusLabel: Record<EventStatus, string> = {
   programada: 'Programada',
@@ -20,9 +25,59 @@ const statusVariant: Record<EventStatus, 'success' | 'warning' | 'info'> = {
   pendiente: 'warning',
 };
 
+function toDatePart(dateValue: string): string {
+  return dateValue.split('T')[0] || dateValue;
+}
+
+function toTimePart(dateValue: string): string {
+  return dateValue.includes('T') ? dateValue.slice(11, 16) : '09:00';
+}
+
+function buildPatientEvents(patients: Patient[]): CalendarEvent[] {
+  return patients.flatMap((patient) => {
+    const registrationEvent: CalendarEvent = {
+      id: `patient-event-${patient.id}`,
+      title: 'Paciente registrado',
+      patientName: patient.fullName,
+      date: toDatePart(patient.createdAt),
+      time: toTimePart(patient.createdAt),
+      location: 'Registro clinico',
+      status: 'realizada',
+      notes: patient.medicalHistorySummary || patient.observations || 'Registro inicial del paciente.',
+    };
+
+    const historyEvents: CalendarEvent[] = patient.history.map((entry) => ({
+      id: `history-event-${entry.id}`,
+      title: entry.title,
+      patientName: patient.fullName,
+      date: entry.date,
+      time: '09:00',
+      location: entry.category === 'laboratorio' ? 'Laboratorio' : 'Historial clinico',
+      status: 'realizada',
+      notes: entry.notes,
+    }));
+
+    return [registrationEvent, ...historyEvents];
+  });
+}
+
+function sortEvents(events: CalendarEvent[]): CalendarEvent[] {
+  return [...events].sort((left, right) => {
+    const dateComparison = left.date.localeCompare(right.date);
+
+    if (dateComparison !== 0) {
+      return dateComparison;
+    }
+
+    return left.time.localeCompare(right.time);
+  });
+}
+
 export function CalendarPage() {
+  const [patients, setPatients] = useState<Patient[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
     title: '',
     patientName: '',
@@ -33,29 +88,89 @@ export function CalendarPage() {
     notes: '',
   });
 
-  useEffect(() => {
-    const nextEvents = productivityService.listEvents();
-    setEvents(nextEvents);
-    if (!selectedEvent && nextEvents[0]) {
-      setSelectedEvent(nextEvents[0]);
+  const loadEvents = useCallback(async (preferredEventId?: string) => {
+    setError(null);
+
+    try {
+      const nextPatients = await patientsService.listPatients();
+      const patientNames = new Set(nextPatients.map((patient) => patient.fullName));
+      const manualEvents = productivityService
+        .listEvents()
+        .filter((eventItem) => patientNames.has(eventItem.patientName));
+      const nextEvents = sortEvents([...buildPatientEvents(nextPatients), ...manualEvents]);
+
+      setPatients(nextPatients);
+      setEvents(nextEvents);
+      setSelectedEvent((currentEvent) => {
+        if (preferredEventId) {
+          return nextEvents.find((eventItem) => eventItem.id === preferredEventId) ?? nextEvents[0] ?? null;
+        }
+
+        return currentEvent && nextEvents.some((eventItem) => eventItem.id === currentEvent.id)
+          ? currentEvent
+          : nextEvents[0] ?? null;
+      });
+      setForm((currentForm) => {
+        if (currentForm.patientName && patientNames.has(currentForm.patientName)) {
+          return currentForm;
+        }
+
+        return {
+          ...currentForm,
+          patientName: nextPatients[0]?.fullName ?? '',
+        };
+      });
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'No fue posible cargar el calendario.');
     }
   }, []);
 
-  const upcoming = useMemo(
-    () => [...events].sort((left, right) => left.date.localeCompare(right.date)),
-    [events],
-  );
+  useEffect(() => {
+    const refreshEvents = () => {
+      void loadEvents();
+    };
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') {
+        refreshEvents();
+      }
+    };
+
+    const refreshFromStorage = (event: StorageEvent) => {
+      if (isPatientsChangedStorageEvent(event)) {
+        refreshEvents();
+      }
+    };
+
+    void loadEvents();
+
+    window.addEventListener(PATIENTS_CHANGED_EVENT, refreshEvents);
+    window.addEventListener('focus', refreshEvents);
+    window.addEventListener('storage', refreshFromStorage);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+
+    return () => {
+      window.removeEventListener(PATIENTS_CHANGED_EVENT, refreshEvents);
+      window.removeEventListener('focus', refreshEvents);
+      window.removeEventListener('storage', refreshFromStorage);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [loadEvents]);
+
+  const upcoming = useMemo(() => sortEvents(events), [events]);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    if (!form.patientName) {
+      return;
+    }
+
     const createdEvent = productivityService.saveEvent(form);
-    const nextEvents = productivityService.listEvents();
-    setEvents(nextEvents);
-    setSelectedEvent(createdEvent);
+    await loadEvents(createdEvent.id);
     setForm({
       title: '',
-      patientName: '',
+      patientName: patients[0]?.fullName ?? '',
       date: new Date().toISOString().slice(0, 10),
       time: '09:00',
       location: 'Consultorio 2',
@@ -66,6 +181,12 @@ export function CalendarPage() {
 
   return (
     <AppLayout title="Calendario">
+      {error && (
+        <div className="mb-4 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <div className="flex items-center justify-between">
@@ -113,16 +234,57 @@ export function CalendarPage() {
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
         <Card padding="lg" className="h-fit">
-          <CardHeader title="Nuevo evento" subtitle="Agrega citas y seguimientos directamente desde la interfaz." />
+          <CardHeader title="Nuevo evento" subtitle="Asociado a pacientes registrados por el medico." />
 
           <form className="space-y-4" onSubmit={handleSubmit}>
-            <Input label="Título" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} required />
-            <Input label="Paciente" value={form.patientName} onChange={(event) => setForm({ ...form, patientName: event.target.value })} required />
+            <Input
+              label="Titulo"
+              value={form.title}
+              onChange={(event) => setForm({ ...form, title: event.target.value })}
+              required
+            />
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-slate-700">Paciente</span>
+              <select
+                value={form.patientName}
+                onChange={(event) => setForm({ ...form, patientName: event.target.value })}
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                disabled={!patients.length}
+                required
+              >
+                {patients.length ? (
+                  patients.map((patient) => (
+                    <option key={patient.id} value={patient.fullName}>
+                      {patient.fullName}
+                    </option>
+                  ))
+                ) : (
+                  <option value="">Sin pacientes registrados</option>
+                )}
+              </select>
+            </label>
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Fecha" type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} required />
-              <Input label="Hora" type="time" value={form.time} onChange={(event) => setForm({ ...form, time: event.target.value })} required />
+              <Input
+                label="Fecha"
+                type="date"
+                value={form.date}
+                onChange={(event) => setForm({ ...form, date: event.target.value })}
+                required
+              />
+              <Input
+                label="Hora"
+                type="time"
+                value={form.time}
+                onChange={(event) => setForm({ ...form, time: event.target.value })}
+                required
+              />
             </div>
-            <Input label="Ubicación" value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} required />
+            <Input
+              label="Ubicacion"
+              value={form.location}
+              onChange={(event) => setForm({ ...form, location: event.target.value })}
+              required
+            />
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-slate-700">Estado</span>
               <select
@@ -144,7 +306,9 @@ export function CalendarPage() {
                 className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
               />
             </label>
-            <Button type="submit" className="w-full">Guardar evento</Button>
+            <Button type="submit" className="w-full" disabled={!patients.length}>
+              Guardar evento
+            </Button>
           </form>
         </Card>
 
@@ -172,20 +336,29 @@ export function CalendarPage() {
                     <p className="mt-1 font-semibold text-slate-900">{selectedEvent.time}</p>
                   </div>
                   <div className="rounded-2xl bg-slate-50 p-4">
-                    <p className="text-xs uppercase tracking-wide text-slate-500">Ubicación</p>
+                    <p className="text-xs uppercase tracking-wide text-slate-500">Ubicacion</p>
                     <p className="mt-1 font-semibold text-slate-900">{selectedEvent.location}</p>
                   </div>
                   <div className="rounded-2xl bg-slate-50 p-4">
                     <p className="text-xs uppercase tracking-wide text-slate-500">Notas</p>
-                    <p className="mt-1 font-semibold text-slate-900">{selectedEvent.notes || 'Sin notas adicionales'}</p>
+                    <p className="mt-1 font-semibold text-slate-900">
+                      {selectedEvent.notes || 'Sin notas adicionales'}
+                    </p>
                   </div>
                 </div>
               </div>
             </Card>
-          ) : null}
+          ) : (
+            <Card padding="lg">
+              <CardHeader
+                title="Sin eventos"
+                subtitle="Registra pacientes para ver su actividad clinica en calendario."
+              />
+            </Card>
+          )}
 
           <Card padding="lg">
-            <CardHeader title="Próximos eventos" subtitle="Listado ordenado cronológicamente." />
+            <CardHeader title="Eventos del calendario" subtitle="Listado ordenado cronologicamente." />
 
             <div className="space-y-3">
               {upcoming.map((eventItem) => (
@@ -203,7 +376,7 @@ export function CalendarPage() {
                     <div>
                       <p className="font-medium text-slate-900">{eventItem.title}</p>
                       <p className="mt-0.5 text-sm text-slate-500">
-                        {eventItem.patientName} · {eventItem.date} {eventItem.time}
+                        {eventItem.patientName} - {eventItem.date} {eventItem.time}
                       </p>
                     </div>
                     <Badge variant={statusVariant[eventItem.status]}>{statusLabel[eventItem.status]}</Badge>
@@ -215,6 +388,8 @@ export function CalendarPage() {
                   </div>
                 </button>
               ))}
+
+              {!upcoming.length && <p className="text-sm text-slate-500">No hay eventos todavia.</p>}
             </div>
           </Card>
         </div>
