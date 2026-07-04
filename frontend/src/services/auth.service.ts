@@ -76,6 +76,19 @@ export class AuthService {
     return mapUser(data);
   }
 
+  async refresh(refreshToken: string): Promise<AuthResponse> {
+    const data = await apiFetch<{
+      user: AuthUserDto;
+      accessToken: string | null;
+      refreshToken: string | null;
+    }>('/api/auth/refresh', {
+      method: 'POST',
+      body: { refreshToken },
+    });
+
+    return mapAuthResponse(data);
+  }
+
   async logout(token: string | null): Promise<void> {
     if (!token) {
       return;

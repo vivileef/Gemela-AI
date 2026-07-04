@@ -8,8 +8,7 @@
 - [x] Hidratación de sesión con `/api/auth/me`
 - [x] Página de registro funcional
 - [x] Errores visibles en consultas IA (sin fallback silencioso)
-- [x] Migración Prisma inicial
-- [x] `docker-compose.yml` para PostgreSQL
+- [x] Persistencia inicial sobre Supabase Postgres
 - [x] Script `seed:demo` para usuarios de prueba
 - [x] Script `npm run dev` en la raíz
 - [x] Corrección de bugs en registro y reportes IA
@@ -31,7 +30,7 @@ Se mantiene `token` como alias de `accessToken` para compatibilidad con servicio
 
 ### Seed de demo
 
-El script crea usuarios en Supabase Auth (confirmados) y perfiles en PostgreSQL. Requiere `SUPABASE_SERVICE_ROLE_KEY`.
+El script crea usuarios en Supabase Auth (confirmados) y perfiles en la base de datos de Supabase. Requiere `SUPABASE_SERVICE_ROLE_KEY`.
 
 ## Próximo sprint
 

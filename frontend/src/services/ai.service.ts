@@ -37,7 +37,7 @@ export class AiService {
       return await apiFetch<AiReport>('/api/ai/analyze', {
         method: 'POST',
         token,
-        body: { patient },
+        body: { patientId: patient.id },
       });
     } catch (error) {
       mapApiError(error, 'No fue posible generar el análisis IA.');

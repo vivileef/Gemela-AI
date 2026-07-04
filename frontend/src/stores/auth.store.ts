@@ -9,11 +9,13 @@ interface AuthState {
   refreshToken: string | null;
   isLoading: boolean;
   isHydrating: boolean;
+  hasHydrated: boolean;
   error: string | null;
   login: (credentials: AuthCredentials) => Promise<void>;
   register: (credentials: RegisterCredentials) => Promise<void>;
   logout: () => Promise<void>;
   hydrateSession: () => Promise<void>;
+  setHasHydrated: (value: boolean) => void;
   clearError: () => void;
 }
 
@@ -25,7 +27,10 @@ export const useAuthStore = create<AuthState>()(
       refreshToken: null,
       isLoading: false,
       isHydrating: false,
+      hasHydrated: false,
       error: null,
+
+      setHasHydrated: (value) => set({ hasHydrated: value }),
 
       login: async (credentials) => {
         set({ isLoading: true, error: null });
@@ -73,19 +78,41 @@ export const useAuthStore = create<AuthState>()(
       },
 
       hydrateSession: async () => {
-        const token = get().token;
+        const { token, refreshToken } = get();
 
-        if (!token) {
+        set({ isHydrating: true });
+
+        if (!token && !refreshToken) {
+          set({ isHydrating: false });
           return;
         }
 
-        set({ isHydrating: true });
         try {
-          const user = await authService.me(token);
-          set({ user, isHydrating: false });
+          if (token) {
+            const user = await authService.me(token);
+            set({ user, isHydrating: false });
+            return;
+          }
         } catch {
-          set({ user: null, token: null, refreshToken: null, isHydrating: false });
+          // Intentar renovar la sesión con refresh token.
         }
+
+        if (refreshToken) {
+          try {
+            const response = await authService.refresh(refreshToken);
+            set({
+              user: response.user,
+              token: response.token,
+              refreshToken: response.refreshToken,
+              isHydrating: false,
+            });
+            return;
+          } catch {
+            // Refresh fallido: limpiar sesión.
+          }
+        }
+
+        set({ user: null, token: null, refreshToken: null, isHydrating: false });
       },
 
       clearError: () => set({ error: null }),
@@ -97,6 +124,9 @@ export const useAuthStore = create<AuthState>()(
         token: state.token,
         refreshToken: state.refreshToken,
       }),
+      onRehydrateStorage: () => (state) => {
+        state?.setHasHydrated(true);
+      },
     },
   ),
 );

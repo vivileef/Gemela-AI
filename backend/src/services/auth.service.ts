@@ -1,8 +1,16 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AuthResponseDto, AuthUserDto, LoginAuthInput, RegisterAuthInput, RoleDto } from '../dto/auth.dto';
+import type {
+  AuthResponseDto,
+  AuthUserDto,
+  LoginAuthInput,
+  RefreshAuthInput,
+  RegisterAuthInput,
+  RoleDto,
+} from '../dto/auth.dto';
 import { HttpError } from '../utils/http-error';
 import type { RoleService } from './role.service';
-import type { UserProfileWithRoles, UserRepository } from '../repositories/user.repository';
+import type { UserProfileWithRoles } from '../repositories/db.types';
+import type { UserRepository } from '../repositories/user.repository';
 
 interface AuthServiceDependencies {
   supabaseAuth: SupabaseClient;
@@ -61,7 +69,22 @@ export class AuthService {
       password: input.password,
     });
 
-    if (error || !data.user || !data.session) {
+    if (error) {
+      const message = error.message.toLowerCase();
+      const isConfigurationOrConnectivityError =
+        message.includes('invalid api key') ||
+        message.includes('invalid jwt') ||
+        message.includes('fetch failed') ||
+        message.includes('network');
+
+      if (isConfigurationOrConnectivityError) {
+        throw new HttpError(503, 'No se pudo conectar con Supabase. Revisa SUPABASE_URL y las API keys del backend.');
+      }
+
+      throw new HttpError(401, 'Credenciales inválidas.');
+    }
+
+    if (!data.user || !data.session) {
       throw new HttpError(401, 'Credenciales inválidas.');
     }
 
@@ -73,6 +96,35 @@ export class AuthService {
       refreshToken: data.session.refresh_token,
       tokenType: 'bearer',
     };
+  }
+
+  async refresh(input: RefreshAuthInput): Promise<AuthResponseDto> {
+    const { data, error } = await this.dependencies.supabaseAuth.auth.refreshSession({
+      refresh_token: input.refreshToken,
+    });
+
+    if (error || !data.user || !data.session) {
+      throw new HttpError(401, 'La sesión expiró. Vuelve a iniciar sesión.');
+    }
+
+    const user = await this.getUserProfileBySupabaseUserId(data.user.id);
+
+    return {
+      user,
+      accessToken: data.session.access_token,
+      refreshToken: data.session.refresh_token,
+      tokenType: 'bearer',
+    };
+  }
+
+  async logout(accessToken: string): Promise<void> {
+    const { data, error } = await this.dependencies.supabaseAdmin.auth.getUser(accessToken);
+
+    if (error || !data.user) {
+      return;
+    }
+
+    await this.dependencies.supabaseAdmin.auth.admin.signOut(data.user.id, 'global');
   }
 
   async getProfileBySupabaseUserId(supabaseUserId: string): Promise<AuthUserDto> {

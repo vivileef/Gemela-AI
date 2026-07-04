@@ -1,11 +1,6 @@
-import type { PrismaClient } from '@prisma/client';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RoleCode } from '../dto/auth.dto';
-
-export interface RoleRecord {
-  id: string;
-  code: RoleCode;
-  name: string;
-}
+import type { RoleRecord } from './db.types';
 
 export interface RoleSeed {
   code: RoleCode;
@@ -13,39 +8,57 @@ export interface RoleSeed {
 }
 
 export class RoleRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly supabase: SupabaseClient) {}
 
   async ensureDefaults(defaultRoles: RoleSeed[]): Promise<RoleRecord[]> {
-    const roles = await Promise.all(
-      defaultRoles.map((role) => {
-        return this.prisma.role.upsert({
-          where: { code: role.code },
-          create: role,
-          update: {
-            name: role.name,
-          },
-        });
-      }),
-    );
-
-    return roles.map((role) => ({
-      ...role,
-      code: role.code as RoleCode,
-    }));
+    return Promise.all(defaultRoles.map((role) => this.upsertRole(role)));
   }
 
   async findByCode(code: RoleCode): Promise<RoleRecord | null> {
-    const role = await this.prisma.role.findUnique({
-      where: { code },
-    });
+    const { data, error } = await this.supabase
+      .from('roles')
+      .select('id, code, name, created_at, updated_at')
+      .eq('code', code)
+      .maybeSingle();
 
-    if (!role) {
+    if (error) {
+      throw new Error(`No se pudo obtener el rol ${code}: ${error.message}`);
+    }
+
+    if (!data) {
       return null;
     }
 
+    return this.mapRoleRow(data);
+  }
+
+  private async upsertRole(role: RoleSeed): Promise<RoleRecord> {
+    const { data, error } = await this.supabase
+      .from('roles')
+      .upsert(
+        {
+          code: role.code,
+          name: role.name,
+        },
+        { onConflict: 'code' },
+      )
+      .select('id, code, name, created_at, updated_at')
+      .single();
+
+    if (error || !data) {
+      throw new Error(`No fue posible asegurar el rol ${role.code}: ${error?.message ?? 'sin datos'}`);
+    }
+
+    return this.mapRoleRow(data);
+  }
+
+  private mapRoleRow(row: { id: string; code: string; name: string; created_at: string; updated_at: string }): RoleRecord {
     return {
-      ...role,
-      code: role.code as RoleCode,
+      id: row.id,
+      code: row.code as RoleCode,
+      name: row.name,
+      createdAt: new Date(row.created_at),
+      updatedAt: new Date(row.updated_at),
     };
   }
 }

@@ -1,11 +1,11 @@
 # Backend — GemelaAI
 
-API REST con Express, TypeScript, Prisma, PostgreSQL y Supabase Auth.
+API REST con Express, TypeScript, Supabase Postgres y Supabase Auth.
 
 ## Requisitos
 
-- PostgreSQL 15+ (ver `docker-compose.yml` en la raíz)
 - Proyecto Supabase con Auth habilitado
+- Proyecto Supabase con Postgres habilitado
 
 ## Variables de entorno
 
@@ -13,7 +13,6 @@ Copia `.env.example` a `.env` y completa:
 
 | Variable | Descripción |
 |----------|-------------|
-| `DATABASE_URL` | Conexión PostgreSQL |
 | `SUPABASE_URL` | URL del proyecto Supabase |
 | `SUPABASE_ANON_KEY` | Clave anónima |
 | `SUPABASE_SERVICE_ROLE_KEY` | Clave de servicio (solo backend) |
@@ -28,8 +27,6 @@ Copia `.env.example` a `.env` y completa:
 | `npm run build` | Compilar TypeScript |
 | `npm run start` | Ejecutar build de producción |
 | `npm run seed:demo` | Crear usuarios demo |
-| `npm run prisma:migrate` | Migraciones Prisma |
-| `npm run prisma:studio` | Prisma Studio |
 
 ## Endpoints principales
 

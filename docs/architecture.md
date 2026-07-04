@@ -13,7 +13,7 @@ Servicios (Business Logic)
         ↓
 Repositorios (Data Access)
         ↓
-Base de datos (PostgreSQL)
+Base de datos (PostgreSQL administrado por Supabase)
 ```
 
 Cada capa depende únicamente de la inmediatamente inferior.
@@ -83,7 +83,7 @@ backend/
 ├── src/
 │   ├── controllers/    # Manejan HTTP request/response
 │   ├── services/       # Lógica de negocio
-│   ├── repositories/   # Acceso a datos (Prisma)
+│   ├── repositories/   # Acceso a datos (Supabase)
 │   ├── dto/            # Data Transfer Objects
 │   ├── middleware/     # Auth, validation, error handler
 │   ├── routes/         # Definición de endpoints
@@ -93,15 +93,15 @@ backend/
 │       │   ├── openai.strategy.ts
 │       │   └── gemini.strategy.ts
 │       └── ai.service.ts
-└── prisma/
-    └── schema.prisma
+└── repositories/
+        └── db.types.ts
 ```
 
 ### Patrones planificados (Fases 2–4)
 
 | Patrón              | Uso                                              |
 |---------------------|--------------------------------------------------|
-| **Repository**      | Abstrae Prisma de la lógica de negocio           |
+| **Repository**      | Abstrae Supabase de la lógica de negocio          |
 | **Strategy**        | Intercambiar proveedores IA (OpenAI / Gemini)    |
 | **Factory**         | Crear instancias de estrategia IA según config   |
 | **DTO**             | Validar y transformar datos entre capas          |

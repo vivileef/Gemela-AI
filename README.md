@@ -10,17 +10,16 @@ Aplicación web profesional para demostrar cómo la Inteligencia Artificial pued
 gemela-ai/
 ├── frontend/     # React + TypeScript + Tailwind CSS
 ├── backend/      # Node.js + Express + TypeScript + Supabase Auth
-├── database/     # Esquemas y migraciones Prisma
+├── database/     # Notas y referencias de Supabase
 ├── docs/         # Documentación de arquitectura
-└── docker-compose.yml
+└── package.json
 ```
 
 ## Requisitos
 
 - Node.js 20+
 - npm 10+
-- Docker (para PostgreSQL local)
-- Proyecto en [Supabase](https://supabase.com) (Auth)
+- Proyecto en [Supabase](https://supabase.com) con Auth y Postgres habilitados
 
 ## Inicio rápido
 
@@ -39,15 +38,15 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
 
-Completa `backend/.env` con tu `DATABASE_URL` y credenciales de Supabase.
+Completa `backend/.env` con las credenciales de Supabase.
 
-### 3. Levantar PostgreSQL y migrar
+### 3. Crear el esquema en Supabase
 
 ```bash
-npm run db:up
-npm run db:migrate
 npm run db:seed
 ```
+
+Antes de arrancar el backend, abre [database/supabase-schema.sql](database/supabase-schema.sql) y ejecútalo en el SQL editor de Supabase.
 
 ### 4. Ejecutar frontend + backend
 
@@ -80,8 +79,6 @@ También puedes registrarte en `/register`.
 | `npm run dev:frontend` | Solo frontend                          |
 | `npm run dev:backend`  | Solo backend                           |
 | `npm run build`      | Build de producción                      |
-| `npm run db:up`      | Levantar PostgreSQL con Docker           |
-| `npm run db:migrate` | Aplicar migraciones Prisma               |
 | `npm run db:seed`    | Crear usuarios demo en Supabase + DB     |
 
 ## Fases de desarrollo
@@ -89,7 +86,7 @@ También puedes registrarte en `/register`.
 | Fase | Estado        | Contenido                                      |
 |------|---------------|------------------------------------------------|
 | 1    | ✅ Completa    | Arquitectura, UI, Login, Dashboard             |
-| 2    | 🔄 En progreso | Backend, Auth real, API IA, integración       |
+| 2    | ✅ Completa    | Backend, Auth real, roles, sesión persistente   |
 | 3    | Pendiente     | Pacientes persistentes, Gemela Digital       |
 | 4    | Pendiente     | IA real (OpenAI/Gemini), tests, hardening      |
 

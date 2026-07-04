@@ -1,5 +1,4 @@
 import type { NextFunction, Request, Response } from 'express';
-import { prisma } from '../config/prisma';
 import { supabaseAdmin } from '../config/supabase';
 import { HttpError } from '../utils/http-error';
 
@@ -25,21 +24,30 @@ export const authenticateRequest = async (req: Request, _res: Response, next: Ne
     return;
   }
 
-  const profile = await prisma.userProfile.findUnique({
-    where: {
-      supabaseUserId: data.user.id,
-    },
-    include: {
-      roles: {
-        include: {
-          role: true,
-        },
-      },
-    },
-  });
+  const { data: profile, error: profileError } = await supabaseAdmin
+    .from('user_profiles')
+    .select('id, supabase_user_id, email, full_name, is_active, created_at, updated_at')
+    .eq('supabase_user_id', data.user.id)
+    .maybeSingle();
+
+  if (profileError) {
+    next(new HttpError(500, `No se pudo validar el perfil del usuario: ${profileError.message}`));
+    return;
+  }
 
   if (!profile) {
     next(new HttpError(404, 'El perfil del usuario no está registrado en la aplicación.'));
+    return;
+  }
+
+  const { data: roles, error: rolesError } = await supabaseAdmin
+    .from('user_roles')
+    .select('id, role_id, assigned_at, role:roles(id, code, name, created_at, updated_at)')
+    .eq('user_id', profile.id)
+    .order('assigned_at', { ascending: true });
+
+  if (rolesError) {
+    next(new HttpError(500, `No se pudieron cargar los roles del usuario: ${rolesError.message}`));
     return;
   }
 
@@ -48,8 +56,17 @@ export const authenticateRequest = async (req: Request, _res: Response, next: Ne
     supabaseUserId: data.user.id,
     email: data.user.email ?? '',
     accessToken,
-    roles: profile.roles.map((assignment) => assignment.role.code),
-    primaryRole: profile.roles[0]?.role.code ?? null,
+    roles: (roles ?? [])
+      .map((assignment) => {
+        const role = Array.isArray(assignment.role) ? assignment.role[0] : assignment.role;
+        return role?.code ?? '';
+      })
+      .filter((code): code is string => Boolean(code)),
+    primaryRole: (() => {
+      const firstRole = (roles ?? [])[0];
+      const role = firstRole ? (Array.isArray(firstRole.role) ? firstRole.role[0] : firstRole.role) : null;
+      return role?.code ?? null;
+    })(),
   };
 
   next();

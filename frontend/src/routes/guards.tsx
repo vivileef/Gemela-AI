@@ -1,10 +1,27 @@
 import { Navigate, Outlet } from 'react-router-dom';
+import { AuthLoadingScreen } from '@/components/AuthLoadingScreen';
 import { useAuthStore } from '@/stores/auth.store';
 
-export function ProtectedRoute() {
+function useAuthGate() {
+  const hasHydrated = useAuthStore((s) => s.hasHydrated);
+  const isHydrating = useAuthStore((s) => s.isHydrating);
   const token = useAuthStore((s) => s.token);
+  const user = useAuthStore((s) => s.user);
 
-  if (!token) {
+  const isCheckingSession = !hasHydrated || isHydrating;
+  const isAuthenticated = Boolean(token && user);
+
+  return { isCheckingSession, isAuthenticated };
+}
+
+export function ProtectedRoute() {
+  const { isCheckingSession, isAuthenticated } = useAuthGate();
+
+  if (isCheckingSession) {
+    return <AuthLoadingScreen />;
+  }
+
+  if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
@@ -12,9 +29,13 @@ export function ProtectedRoute() {
 }
 
 export function PublicRoute() {
-  const token = useAuthStore((s) => s.token);
+  const { isCheckingSession, isAuthenticated } = useAuthGate();
 
-  if (token) {
+  if (isCheckingSession) {
+    return <AuthLoadingScreen />;
+  }
+
+  if (isAuthenticated) {
     return <Navigate to="/dashboard" replace />;
   }
 

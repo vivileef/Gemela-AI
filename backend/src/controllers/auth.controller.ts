@@ -36,7 +36,20 @@ export class AuthController {
     });
   });
 
-  logout = asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+  refresh = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const result = await this.authService.refresh(req.body);
+
+    res.status(200).json({
+      message: 'Sesión renovada correctamente.',
+      data: result,
+    });
+  });
+
+  logout = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    if (req.auth?.accessToken) {
+      await this.authService.logout(req.auth.accessToken);
+    }
+
     res.status(204).send();
   });
 }

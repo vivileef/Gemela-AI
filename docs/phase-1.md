@@ -83,4 +83,4 @@ Rutas futuras muestran una página "Disponible en Fase N" para que la navegació
 
 ## Próxima fase
 
-**Fase 2:** Backend Express + Prisma + PostgreSQL + API REST de autenticación y usuarios.
+**Fase 2:** Backend Express + Supabase Postgres + API REST de autenticación y usuarios.

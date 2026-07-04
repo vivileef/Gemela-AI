@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, BellRing, Palette, UserCog } from 'lucide-react';
 import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
@@ -11,6 +12,9 @@ import type { UserSettings } from '@/types';
 
 export function SettingsPage() {
   const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
+  const isLoading = useAuthStore((state) => state.isLoading);
+  const navigate = useNavigate();
   const [settings, setSettings] = useState<UserSettings>(productivityService.getSettings());
 
   useEffect(() => {
@@ -20,6 +24,11 @@ export function SettingsPage() {
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     productivityService.saveSettings(settings);
+  }
+
+  async function handleLogout() {
+    await logout();
+    navigate('/login', { replace: true });
   }
 
   return (
@@ -158,8 +167,17 @@ export function SettingsPage() {
             <p className="mt-2 text-2xl font-semibold">{user?.name ?? settings.displayName}</p>
             <p className="mt-1 text-sm text-primary-50">{user?.email ?? settings.email}</p>
             <Badge variant="neutral" className="mt-4 bg-white/15 text-white ring-white/25">
-              {settings.roleLabel}
+              {user?.role ?? settings.roleLabel}
             </Badge>
+            <Button
+              type="button"
+              variant="secondary"
+              className="mt-6 w-full border-white/20 bg-white/10 text-white hover:bg-white/20"
+              isLoading={isLoading}
+              onClick={() => void handleLogout()}
+            >
+              Cerrar sesión
+            </Button>
           </div>
         </Card>
       </div>

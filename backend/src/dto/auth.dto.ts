@@ -14,9 +14,14 @@ export const loginAuthSchema = z.object({
   password: z.string().min(8).max(72),
 });
 
+export const refreshAuthSchema = z.object({
+  refreshToken: z.string().min(1),
+});
+
 export type RoleCode = z.infer<typeof roleCodeSchema>;
 export type RegisterAuthInput = z.infer<typeof registerAuthSchema>;
 export type LoginAuthInput = z.infer<typeof loginAuthSchema>;
+export type RefreshAuthInput = z.infer<typeof refreshAuthSchema>;
 
 export interface RoleDto {
   id: string;

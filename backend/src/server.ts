@@ -1,9 +1,13 @@
 import { app } from './app';
 import { env } from './config/env';
-import { prisma, roleService } from './container';
+import { roleService } from './container';
 
 async function startServer(): Promise<void> {
-  await roleService.ensureDefaultRoles();
+  try {
+    await roleService.ensureDefaultRoles();
+  } catch (error) {
+    console.warn('Role bootstrap skipped at startup:', error);
+  }
 
   app.listen(env.PORT, () => {
     console.log(`GemelaAI backend running on http://localhost:${env.PORT}`);
@@ -12,16 +16,13 @@ async function startServer(): Promise<void> {
 
 void startServer().catch(async (error) => {
   console.error('Unable to start backend server:', error);
-  await prisma.$disconnect().catch(() => undefined);
   process.exit(1);
 });
 
 process.on('SIGINT', async () => {
-  await prisma.$disconnect().catch(() => undefined);
   process.exit(0);
 });
 
 process.on('SIGTERM', async () => {
-  await prisma.$disconnect().catch(() => undefined);
   process.exit(0);
 });

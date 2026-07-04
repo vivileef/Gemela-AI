@@ -1,9 +1,24 @@
-import type { AiReport, Prisma, PrismaClient } from '@prisma/client';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AiReportRecord } from './db.types';
 
-export type AiReportRecord = AiReport;
+type AiReportRow = {
+  id: string;
+  user_profile_id: string;
+  patient_id: string;
+  patient_name: string;
+  provider: string;
+  summary: string;
+  risk_factors: unknown;
+  recommendations: unknown;
+  disclaimer: string;
+  health_score: number;
+  patient_snapshot: unknown;
+  created_at: string;
+  updated_at: string;
+};
 
 export class AiReportRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly supabase: SupabaseClient) {}
 
   async create(input: {
     userProfileId: string;
@@ -17,32 +32,73 @@ export class AiReportRepository {
     healthScore: number;
     patientSnapshot: unknown;
   }): Promise<AiReportRecord> {
-    return this.prisma.aiReport.create({
-      data: {
-        userProfileId: input.userProfileId,
-        patientId: input.patientId,
-        patientName: input.patientName,
+    const { data, error } = await this.supabase
+      .from('ai_reports')
+      .insert({
+        user_profile_id: input.userProfileId,
+        patient_id: input.patientId,
+        patient_name: input.patientName,
         provider: input.provider,
         summary: input.summary,
-        riskFactors: input.riskFactors,
+        risk_factors: input.riskFactors,
         recommendations: input.recommendations,
         disclaimer: input.disclaimer,
-        healthScore: input.healthScore,
-        patientSnapshot: input.patientSnapshot as Prisma.InputJsonValue,
-      },
-    });
+        health_score: input.healthScore,
+        patient_snapshot: input.patientSnapshot,
+      })
+      .select('id, user_profile_id, patient_id, patient_name, provider, summary, risk_factors, recommendations, disclaimer, health_score, patient_snapshot, created_at, updated_at')
+      .single();
+
+    if (error || !data) {
+      throw new Error(`No fue posible guardar el reporte IA: ${error?.message ?? 'sin datos'}`);
+    }
+
+    return this.mapRow(data as AiReportRow);
   }
 
   async findManyByUserProfileId(userProfileId: string): Promise<AiReportRecord[]> {
-    return this.prisma.aiReport.findMany({
-      where: { userProfileId },
-      orderBy: { createdAt: 'desc' },
-    });
+    const { data, error } = await this.supabase
+      .from('ai_reports')
+      .select('id, user_profile_id, patient_id, patient_name, provider, summary, risk_factors, recommendations, disclaimer, health_score, patient_snapshot, created_at, updated_at')
+      .eq('user_profile_id', userProfileId)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`No fue posible listar los reportes IA: ${error.message}`);
+    }
+
+    return (data ?? []).map((row) => this.mapRow(row as AiReportRow));
   }
 
   async findById(id: string): Promise<AiReportRecord | null> {
-    return this.prisma.aiReport.findUnique({
-      where: { id },
-    });
+    const { data, error } = await this.supabase
+      .from('ai_reports')
+      .select('id, user_profile_id, patient_id, patient_name, provider, summary, risk_factors, recommendations, disclaimer, health_score, patient_snapshot, created_at, updated_at')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`No fue posible obtener el reporte IA: ${error.message}`);
+    }
+
+    return data ? this.mapRow(data as AiReportRow) : null;
+  }
+
+  private mapRow(row: AiReportRow): AiReportRecord {
+    return {
+      id: row.id,
+      userProfileId: row.user_profile_id,
+      patientId: row.patient_id,
+      patientName: row.patient_name,
+      provider: row.provider,
+      summary: row.summary,
+      riskFactors: row.risk_factors,
+      recommendations: row.recommendations,
+      disclaimer: row.disclaimer,
+      healthScore: row.health_score,
+      patientSnapshot: row.patient_snapshot,
+      createdAt: new Date(row.created_at),
+      updatedAt: new Date(row.updated_at),
+    };
   }
 }

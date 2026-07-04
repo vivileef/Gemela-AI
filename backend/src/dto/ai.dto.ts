@@ -22,9 +22,14 @@ const patientInputSchema = z.object({
   observations: z.string().default(''),
 });
 
-export const aiAnalyzeSchema = z.object({
-  patient: patientInputSchema,
-});
+export const aiAnalyzeSchema = z
+  .object({
+    patientId: z.string().uuid().optional(),
+    patient: patientInputSchema.optional(),
+  })
+  .refine((data) => Boolean(data.patientId ?? data.patient?.id), {
+    message: 'Debes indicar un paciente registrado mediante patientId.',
+  });
 
 export type AiAnalyzeInput = z.infer<typeof aiAnalyzeSchema>;
 export type PatientAiInput = z.infer<typeof patientInputSchema>;

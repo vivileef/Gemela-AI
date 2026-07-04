@@ -1,34 +1,54 @@
 import type { AiAnalysisResultDto, AiReportDto, PatientAiInput } from '../dto/ai.dto';
 import type { AiReportRepository } from '../repositories/ai-report.repository';
+import type { PatientService } from '../services/patient.service';
+import { HttpError } from '../utils/http-error';
 import type { AiAnalysisStrategy } from './types';
+
+interface AnalyzeContext {
+  userProfileId: string;
+  roles: string[];
+  patientId?: string;
+  patient?: PatientAiInput;
+}
 
 export class AiService {
   constructor(
     private readonly strategy: AiAnalysisStrategy,
     private readonly aiReportRepository: AiReportRepository,
+    private readonly patientService: PatientService,
   ) {}
 
-  async analyzeAndStore(input: {
-    userProfileId: string;
-    patient: PatientAiInput;
-  }): Promise<AiReportDto> {
-    const analysis = await this.strategy.analyze(input.patient);
-    const patientId = input.patient.id ?? crypto.randomUUID();
+  async analyzeAndStore(context: AnalyzeContext): Promise<AiReportDto> {
+    const patient = await this.resolvePatient(context);
+    const analysis = await this.strategy.analyze(patient);
 
     const report = await this.aiReportRepository.create({
-      userProfileId: input.userProfileId,
-      patientId,
-      patientName: input.patient.fullName,
+      userProfileId: context.userProfileId,
+      patientId: patient.id!,
+      patientName: patient.fullName,
       provider: analysis.provider,
       summary: analysis.summary,
       riskFactors: analysis.riskFactors,
       recommendations: analysis.recommendations,
       disclaimer: analysis.disclaimer,
       healthScore: analysis.healthScore,
-      patientSnapshot: input.patient,
+      patientSnapshot: patient,
     });
 
     return this.mapToDto(report, analysis);
+  }
+
+  private async resolvePatient(context: AnalyzeContext): Promise<PatientAiInput> {
+    const patientId = context.patientId ?? context.patient?.id;
+
+    if (!patientId) {
+      throw new HttpError(400, 'Debes indicar un paciente registrado para generar el análisis.');
+    }
+
+    return this.patientService.getPatientForAnalysis(
+      { userProfileId: context.userProfileId, roles: context.roles },
+      patientId,
+    );
   }
 
   async listReports(userProfileId: string): Promise<AiReportDto[]> {
