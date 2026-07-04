@@ -34,6 +34,27 @@ interface HistoryInput {
   notes: string;
 }
 
+export const PATIENTS_CHANGED_EVENT = 'gemela:patients-changed';
+
+const PATIENTS_CHANGED_STORAGE_KEY = 'gemela:patients-changed-at';
+
+export function isPatientsChangedStorageEvent(event: StorageEvent): boolean {
+  return event.key === PATIENTS_CHANGED_STORAGE_KEY;
+}
+
+function notifyPatientsChanged(): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  window.dispatchEvent(new Event(PATIENTS_CHANGED_EVENT));
+
+  try {
+    window.localStorage.setItem(PATIENTS_CHANGED_STORAGE_KEY, Date.now().toString());
+  } catch {
+    // Algunos navegadores bloquean localStorage; el evento local mantiene la UI sincronizada.
+  }
+}
 
 class PatientsService {
   async listPatients(): Promise<Patient[]> {
@@ -77,18 +98,24 @@ class PatientsService {
 
     try {
       if (patientId) {
-        return await apiFetch<Patient>(`/api/patients/${patientId}`, {
+        const patient = await apiFetch<Patient>(`/api/patients/${patientId}`, {
           method: 'PUT',
           token,
           body: input,
         });
+
+        notifyPatientsChanged();
+        return patient;
       }
 
-      return await apiFetch<Patient>('/api/patients', {
+      const patient = await apiFetch<Patient>('/api/patients', {
         method: 'POST',
         token,
         body: input,
       });
+
+      notifyPatientsChanged();
+      return patient;
     } catch (error) {
       mapServiceError(error, 'No fue posible guardar el paciente.', PatientsServiceError);
     }
@@ -106,6 +133,7 @@ class PatientsService {
         method: 'DELETE',
         token,
       });
+      notifyPatientsChanged();
     } catch (error) {
       mapServiceError(error, 'No fue posible eliminar el paciente.', PatientsServiceError);
     }
@@ -119,11 +147,14 @@ class PatientsService {
     }
 
     try {
-      return await apiFetch<Patient>(`/api/patients/${patientId}/history`, {
+      const patient = await apiFetch<Patient>(`/api/patients/${patientId}/history`, {
         method: 'POST',
         token,
         body: input,
       });
+
+      notifyPatientsChanged();
+      return patient;
     } catch (error) {
       mapServiceError(error, 'No fue posible registrar el historial.', PatientsServiceError);
     }

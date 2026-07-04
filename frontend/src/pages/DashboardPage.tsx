@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -10,19 +11,231 @@ import {
 import { DonutChart, DonutLegend } from '@/components/charts/DonutChart';
 import { EvolutionChart } from '@/components/charts/EvolutionChart';
 import { Card } from '@/components/ui/Card';
+import { DashboardEmptyState } from '@/components/dashboard/DashboardEmptyState';
 import { DashboardSectionHeader } from '@/components/dashboard/DashboardSectionHeader';
 import { RecentActivityPanel } from '@/components/dashboard/RecentActivityPanel';
+import { ChartCardSkeleton, StatCardSkeleton } from '@/components/ui/Skeleton';
 import { StatCard } from '@/components/ui/StatCard';
-import {
-  DASHBOARD_STATS,
-  PATIENT_EVOLUTION,
-  RECENT_ACTIVITIES,
-  RISK_SUMMARY,
-} from '@/data/mock';
 import { AppLayout } from '@/layouts/AppLayout';
+import { aiService } from '@/services/ai.service';
+import {
+  PATIENTS_CHANGED_EVENT,
+  isPatientsChangedStorageEvent,
+  patientsService,
+} from '@/services/patients.service';
+import type { AiReport, Patient, PatientEvolutionPoint, RecentActivity, RiskSummaryItem } from '@/types';
+
+function getMonthKey(date: Date): string {
+  return `${date.getFullYear()}-${date.getMonth()}`;
+}
+
+function buildPatientEvolution(patients: Patient[]): PatientEvolutionPoint[] {
+  const now = new Date();
+  const months = Array.from({ length: 6 }, (_, index) => {
+    const monthDate = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
+    return {
+      key: getMonthKey(monthDate),
+      label: monthDate.toLocaleDateString('es-ES', { month: 'short' }),
+      endDate: new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0, 23, 59, 59, 999),
+    };
+  });
+
+  return months.map((month) => ({
+    month: month.label.charAt(0).toUpperCase() + month.label.slice(1, 3),
+    patients: patients.filter((patient) => parseDashboardDate(patient.createdAt) <= month.endDate).length,
+  }));
+}
+
+function buildRiskSummary(patients: Patient[]): RiskSummaryItem[] {
+  const low = patients.filter((patient) => patient.riskLevel === 'low').length;
+  const medium = patients.filter((patient) => patient.riskLevel === 'medium').length;
+  const high = patients.filter((patient) => patient.riskLevel === 'high').length;
+  const total = Math.max(patients.length, 1);
+
+  return [
+    { name: 'Bajo', value: Math.round((low / total) * 100), color: '#22C55E' },
+    { name: 'Moderado', value: Math.round((medium / total) * 100), color: '#F59E0B' },
+    { name: 'Alto', value: Math.round((high / total) * 100), color: '#EF4444' },
+  ];
+}
+
+function parseDashboardDate(dateValue: string): Date {
+  const [datePart] = dateValue.split('T');
+  const [year, month, day] = datePart.split('-').map(Number);
+
+  if (year && month && day) {
+    return new Date(year, month - 1, day);
+  }
+
+  return new Date(dateValue);
+}
+
+function isSameMonth(dateValue: string, comparisonDate: Date): boolean {
+  const parsedDate = parseDashboardDate(dateValue);
+  return (
+    parsedDate.getMonth() === comparisonDate.getMonth() &&
+    parsedDate.getFullYear() === comparisonDate.getFullYear()
+  );
+}
+
+function historyActivityLabel(category: Patient['history'][number]['category']): string {
+  return {
+    consulta: 'Consulta registrada',
+    laboratorio: 'Laboratorio registrado',
+    tratamiento: 'Tratamiento registrado',
+    observacion: 'Observacion registrada',
+  }[category];
+}
+
+function buildRecentActivity(patients: Patient[], reports: AiReport[]): RecentActivity[] {
+  const patientEvents: RecentActivity[] = patients.flatMap((patient) => {
+    const createdEvent: RecentActivity = {
+      id: `patient-created-${patient.id}`,
+      patientName: patient.fullName,
+      activity: 'Paciente registrado',
+      date: patient.createdAt,
+      status: 'completed',
+    };
+
+    if (patient.updatedAt !== patient.createdAt) {
+      return [
+        createdEvent,
+        {
+          id: `patient-updated-${patient.id}`,
+          patientName: patient.fullName,
+          activity: 'Ficha de paciente actualizada',
+          date: patient.updatedAt,
+          status: 'in_progress',
+        },
+      ];
+    }
+
+    return [createdEvent];
+  });
+
+  const historyEvents: RecentActivity[] = patients.flatMap((patient) =>
+    patient.history.map((entry) => ({
+      id: `history-${entry.id}`,
+      patientName: patient.fullName,
+      activity: historyActivityLabel(entry.category),
+      date: entry.date,
+      status: 'completed',
+    })),
+  );
+
+  const reportEvents: RecentActivity[] = reports.map((report) => ({
+    id: `report-${report.id}`,
+    patientName: report.patientName,
+    activity: 'Reporte IA generado',
+    date: report.createdAt,
+    status: 'completed',
+  }));
+
+  return [...patientEvents, ...historyEvents, ...reportEvents]
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .slice(0, 8);
+}
 
 export function DashboardPage() {
-  const stats = DASHBOARD_STATS;
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [reports, setReports] = useState<AiReport[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadDashboardData = useCallback(async (showLoading = true) => {
+    if (showLoading) {
+      setIsLoading(true);
+    }
+    setError(null);
+
+    try {
+      const [nextPatients, nextReports] = await Promise.all([
+        patientsService.listPatients(),
+        aiService.listReports(),
+      ]);
+
+      setPatients(nextPatients);
+      setReports(nextReports);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'No fue posible cargar el dashboard operativo.');
+    } finally {
+      if (showLoading) {
+        setIsLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const refreshDashboardData = () => {
+      void loadDashboardData(false);
+    };
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') {
+        refreshDashboardData();
+      }
+    };
+
+    const refreshFromStorage = (event: StorageEvent) => {
+      if (isPatientsChangedStorageEvent(event)) {
+        refreshDashboardData();
+      }
+    };
+
+    void loadDashboardData();
+
+    window.addEventListener(PATIENTS_CHANGED_EVENT, refreshDashboardData);
+    window.addEventListener('focus', refreshDashboardData);
+    window.addEventListener('storage', refreshFromStorage);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+
+    return () => {
+      window.removeEventListener(PATIENTS_CHANGED_EVENT, refreshDashboardData);
+      window.removeEventListener('focus', refreshDashboardData);
+      window.removeEventListener('storage', refreshFromStorage);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [loadDashboardData]);
+
+  const stats = useMemo(() => {
+    const now = new Date();
+
+    const newPatientsThisMonth = patients.filter((patient) => isSameMonth(patient.createdAt, now)).length;
+
+    const highOrMediumRisks = patients.filter((patient) => patient.riskLevel !== 'low');
+    const risksChangedThisMonth = highOrMediumRisks.filter((patient) => isSameMonth(patient.updatedAt, now)).length;
+
+    const consultations = patients.flatMap((patient) =>
+      patient.history.filter((entry) => entry.category === 'consulta'),
+    );
+
+    const consultationsThisMonth = consultations.filter((entry) => isSameMonth(entry.date, now)).length;
+
+    const reportsThisMonth = reports.filter((report) => isSameMonth(report.createdAt, now)).length;
+
+    return {
+      patients: {
+        total: patients.length,
+        change: newPatientsThisMonth,
+      },
+      risks: {
+        total: highOrMediumRisks.length,
+        change: risksChangedThisMonth,
+      },
+      consultations: {
+        total: consultations.length,
+        change: consultationsThisMonth,
+      },
+      reports: {
+        total: reports.length,
+        change: reportsThisMonth,
+      },
+    };
+  }, [patients, reports]);
+
+  const patientEvolution = useMemo(() => buildPatientEvolution(patients), [patients]);
+  const riskSummary = useMemo(() => buildRiskSummary(patients), [patients]);
+  const recentActivities = useMemo(() => buildRecentActivity(patients, reports), [patients, reports]);
 
   return (
     <AppLayout title="Dashboard">
@@ -38,64 +251,108 @@ export function DashboardPage() {
 
         <span className="inline-flex h-fit items-center gap-2 self-start rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 sm:text-sm">
           <CalendarClock className="h-4 w-4 text-slate-400" />
-          Actualizado hace unos minutos
+          {isLoading ? 'Actualizando...' : 'Datos actualizados'}
         </span>
       </section>
 
+      {error && (
+        <div className="mb-4 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          title="Pacientes registrados"
-          value={stats.patients.total}
-          change={stats.patients.change}
-          icon={Users}
-        />
-        <StatCard
-          title="Riesgos detectados"
-          value={stats.risks.total}
-          change={stats.risks.change}
-          icon={AlertTriangle}
-          iconColor="text-amber-600"
-          iconBg="bg-amber-50"
-        />
-        <StatCard
-          title="Consultas realizadas"
-          value={stats.consultations.total}
-          change={stats.consultations.change}
-          icon={Brain}
-          iconColor="text-blue-600"
-          iconBg="bg-blue-50"
-        />
-        <StatCard
-          title="Reportes generados"
-          value={stats.reports.total}
-          change={stats.reports.change}
-          icon={FileText}
-          iconColor="text-emerald-600"
-          iconBg="bg-emerald-50"
-        />
+        {isLoading ? (
+          <>
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+          </>
+        ) : (
+          <>
+            <StatCard
+              title="Pacientes registrados"
+              value={stats.patients.total}
+              change={stats.patients.change}
+              icon={Users}
+            />
+            <StatCard
+              title="Riesgos detectados"
+              value={stats.risks.total}
+              change={stats.risks.change}
+              icon={AlertTriangle}
+              iconColor="text-amber-600"
+              iconBg="bg-amber-50"
+            />
+            <StatCard
+              title="Consultas realizadas"
+              value={stats.consultations.total}
+              change={stats.consultations.change}
+              icon={Brain}
+              iconColor="text-blue-600"
+              iconBg="bg-blue-50"
+            />
+            <StatCard
+              title="Reportes generados"
+              value={stats.reports.total}
+              change={stats.reports.change}
+              icon={FileText}
+              iconColor="text-emerald-600"
+              iconBg="bg-emerald-50"
+            />
+          </>
+        )}
       </section>
 
       <section className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <Card padding="lg" className="h-full">
-          <DashboardSectionHeader
-            title="Riesgos detectados"
-            subtitle="Distribucion actual por nivel de riesgo"
-            icon={ShieldAlert}
-            countLabel={`${stats.risks.total} casos`}
-          />
-          <DonutChart data={RISK_SUMMARY} />
-          <DonutLegend data={RISK_SUMMARY} />
-        </Card>
+        {isLoading ? (
+          <>
+            <ChartCardSkeleton />
+            <ChartCardSkeleton />
+          </>
+        ) : (
+          <>
+            <Card padding="lg" className="h-full">
+              <DashboardSectionHeader
+                title="Riesgos detectados"
+                subtitle="Distribucion actual por nivel de riesgo"
+                icon={ShieldAlert}
+                countLabel={`${stats.risks.total} casos`}
+              />
+              {patients.length ? (
+                <>
+                  <DonutChart data={riskSummary} />
+                  <DonutLegend data={riskSummary} />
+                </>
+              ) : (
+                <DashboardEmptyState
+                  title="Sin pacientes registrados"
+                  description="Cuando registres pacientes, aqui veras el resumen de riesgos."
+                  icon={ShieldAlert}
+                />
+              )}
+            </Card>
 
-        <Card padding="lg" className="h-full">
-          <DashboardSectionHeader
-            title="Pacientes registrados"
-            subtitle="Evolucion mensual de los ultimos 6 meses"
-            icon={Users}
-            countLabel={`${stats.patients.total} total`}
-          />
-          <EvolutionChart data={PATIENT_EVOLUTION} />
-        </Card>
+            <Card padding="lg" className="h-full">
+              <DashboardSectionHeader
+                title="Pacientes registrados"
+                subtitle="Evolucion mensual de los ultimos 6 meses"
+                icon={Users}
+                countLabel={`${stats.patients.total} total`}
+              />
+              {patients.length ? (
+                <EvolutionChart data={patientEvolution} />
+              ) : (
+                <DashboardEmptyState
+                  title="Aun no hay evolucion"
+                  description="Registra tu primer paciente para habilitar la evolucion historica."
+                  icon={Users}
+                />
+              )}
+            </Card>
+          </>
+        )}
       </section>
 
       <Card className="mt-6" padding="lg">
@@ -103,9 +360,17 @@ export function DashboardPage() {
           title="Actividad reciente"
           subtitle="Ultimas acciones relevantes en el sistema"
           icon={Activity}
-          countLabel={`${RECENT_ACTIVITIES.length} eventos`}
+          countLabel={`${recentActivities.length} eventos`}
         />
-        <RecentActivityPanel activities={RECENT_ACTIVITIES} />
+        {isLoading ? (
+          <div className="space-y-3">
+            <div className="h-18 animate-pulse rounded-2xl bg-slate-100" />
+            <div className="h-18 animate-pulse rounded-2xl bg-slate-100" />
+            <div className="h-18 animate-pulse rounded-2xl bg-slate-100" />
+          </div>
+        ) : (
+          <RecentActivityPanel activities={recentActivities} />
+        )}
       </Card>
     </AppLayout>
   );
