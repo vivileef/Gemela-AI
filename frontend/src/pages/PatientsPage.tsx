@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { formatDate } from '@/lib/utils';
+import { PatientTwinExplorer } from '@/components/digital-twin';
 import { patientsService } from '@/services/patients.service';
 import type { HistoryCategory, Patient, PatientRiskLevel, PatientStatus } from '@/types';
 
@@ -426,7 +427,15 @@ export function PatientsPage() {
           </Card>
 
           {selectedPatient && (
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+              <Card padding="lg">
+                <CardHeader
+                  title="Gemela digital"
+                  subtitle="Explora las zonas críticas de la paciente. Haz clic en cada punto."
+                />
+                <PatientTwinExplorer patient={selectedPatient} size="xl" embedded />
+              </Card>
+
               <Card padding="lg">
                 <CardHeader
                   title="Historial médico"
@@ -493,67 +502,6 @@ export function PatientsPage() {
                       <p className="mt-1 text-sm text-slate-600">{entry.notes}</p>
                     </div>
                   ))}
-                </div>
-              </Card>
-
-              <Card padding="lg">
-                <CardHeader
-                  title="Gemela digital"
-                  subtitle="Resumen informativo generado a partir de los datos del paciente."
-                />
-
-                <div className="space-y-4">
-                  <div className="rounded-3xl bg-gradient-to-br from-primary-600 via-primary-500 to-fuchsia-500 p-5 text-white shadow-sm">
-                    <p className="text-sm/6 text-primary-100">{selectedPatient.fullName}</p>
-                    <p className="mt-2 text-3xl font-semibold">IMC {selectedPatient.bmi.toFixed(1)}</p>
-                    <p className="mt-2 max-w-md text-sm text-primary-50">
-                      {selectedPatient.observations || 'Sin observaciones adicionales.'}
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="rounded-2xl bg-slate-50 p-4">
-                      <p className="text-xs uppercase tracking-wide text-slate-500">Estado</p>
-                      <p className="mt-1 text-sm font-semibold text-slate-900">{statusLabel(selectedPatient.status)}</p>
-                    </div>
-                    <div className="rounded-2xl bg-slate-50 p-4">
-                      <p className="text-xs uppercase tracking-wide text-slate-500">Riesgo</p>
-                      <p className="mt-1 text-sm font-semibold text-slate-900">{riskLabel(selectedPatient.riskLevel)}</p>
-                    </div>
-                    <div className="rounded-2xl bg-slate-50 p-4">
-                      <p className="text-xs uppercase tracking-wide text-slate-500">Historial</p>
-                      <p className="mt-1 text-sm font-semibold text-slate-900">{selectedPatient.history.length} eventos</p>
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">Indicadores clave</p>
-                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="rounded-2xl border border-slate-100 p-4">
-                        <p className="text-xs text-slate-500">Presión arterial</p>
-                        <p className="mt-1 text-lg font-semibold text-slate-900">{selectedPatient.bloodPressure}</p>
-                      </div>
-                      <div className="rounded-2xl border border-slate-100 p-4">
-                        <p className="text-xs text-slate-500">Ciclo menstrual</p>
-                        <p className="mt-1 text-lg font-semibold text-slate-900">
-                          {selectedPatient.menstrualCycle.regular ? 'Regular' : 'Irregular'}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">Recomendaciones preventivas</p>
-                    <ul className="mt-3 space-y-2 text-sm text-slate-600">
-                      <li>• Mantener controles periódicos y registrar cambios en síntomas o hábitos.</li>
-                      <li>• Priorizar descanso, hidratación y seguimiento del ciclo menstrual.</li>
-                      <li>• Revisar el IMC y la presión arterial en cada control preventivo.</li>
-                    </ul>
-                  </div>
-
-                  <p className="rounded-2xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                    Esta representación es informativa y no sustituye la atención médica profesional.
-                  </p>
                 </div>
               </Card>
             </div>
