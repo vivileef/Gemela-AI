@@ -6,6 +6,11 @@ import {
   ReproductiveZone,
 } from '@/components/digital-twin/body-zones';
 import type { BodyZoneData, BodyZoneId } from '@/components/digital-twin/digitalTwinZones';
+import {
+  SILHOUETTE_ARMS,
+  SILHOUETTE_TRUNK,
+  SILHOUETTE_VIEWBOX,
+} from '@/components/digital-twin/silhouetteGeometry';
 
 interface HumanBodyFigureProps {
   zones: BodyZoneData[];
@@ -25,49 +30,56 @@ export function HumanBodyFigure({ zones, activeZoneId, onZoneSelect }: HumanBody
   });
 
   return (
-    <div className="flex items-center justify-center">
+    <div className="flex items-center justify-center py-2">
       <svg
-        viewBox="0 0 240 520"
+        viewBox={SILHOUETTE_VIEWBOX}
         role="img"
-        aria-label="Figura humana interactiva de la gemela digital"
-        className="h-auto w-full max-w-[280px]"
+        aria-label="Silueta humana interactiva de la gemela digital"
+        className="h-auto w-full max-w-[240px]"
       >
         <defs>
-          <filter id="digitalTwinZoneShadow" x="-20%" y="-20%" width="140%" height="140%">
-            <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#6366f1" floodOpacity="0.35" />
+          <filter id="digitalTwinZoneShadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="0" stdDeviation="5" floodColor="#6366f1" floodOpacity="0.5" />
           </filter>
-          <linearGradient id="digitalTwinBackground" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#f8fafc" />
-            <stop offset="100%" stopColor="#eef2ff" />
+          <filter id="silhouetteDropShadow" x="-20%" y="-10%" width="140%" height="120%">
+            <feDropShadow dx="0" dy="6" stdDeviation="8" floodColor="#64748b" floodOpacity="0.18" />
+          </filter>
+          <linearGradient id="silhouetteFloor" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#e2e8f0" stopOpacity="0" />
+            <stop offset="50%" stopColor="#cbd5e1" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#e2e8f0" stopOpacity="0" />
           </linearGradient>
         </defs>
 
-        <rect
-          x={20}
-          y={10}
-          width={200}
-          height={500}
-          rx={32}
-          fill="url(#digitalTwinBackground)"
-          stroke="#e2e8f0"
-          strokeWidth={1}
-        />
+        <ellipse cx={100} cy={472} rx={52} ry={6} fill="url(#silhouetteFloor)" />
 
-        <g opacity={0.45} pointerEvents="none">
+        <g filter="url(#silhouetteDropShadow)" pointerEvents="none">
           <path
-            d="M 62 118 Q 48 160 52 210"
-            fill="none"
+            d={SILHOUETTE_TRUNK}
+            fill="#f1f5f9"
             stroke="#cbd5e1"
-            strokeWidth={10}
-            strokeLinecap="round"
+            strokeWidth={1.5}
+            strokeLinejoin="round"
           />
           <path
-            d="M 178 118 Q 192 160 188 210"
-            fill="none"
+            d={SILHOUETTE_ARMS.left}
+            fill="#f1f5f9"
             stroke="#cbd5e1"
-            strokeWidth={10}
-            strokeLinecap="round"
+            strokeWidth={1.5}
+            strokeLinejoin="round"
           />
+          <path
+            d={SILHOUETTE_ARMS.right}
+            fill="#f1f5f9"
+            stroke="#cbd5e1"
+            strokeWidth={1.5}
+            strokeLinejoin="round"
+          />
+        </g>
+
+        <g fill="#e2e8f0" stroke="#cbd5e1" strokeWidth={1} strokeLinejoin="round" pointerEvents="none">
+          <path d={SILHOUETTE_ARMS.left} />
+          <path d={SILHOUETTE_ARMS.right} />
         </g>
 
         <HeadZone {...zoneProps('head')} />
@@ -75,16 +87,6 @@ export function HumanBodyFigure({ zones, activeZoneId, onZoneSelect }: HumanBody
         <AbdomenZone {...zoneProps('abdomen')} />
         <ReproductiveZone {...zoneProps('reproductive')} />
         <LegsZone {...zoneProps('legs')} />
-
-        <ellipse
-          cx={120}
-          cy={500}
-          rx={52}
-          ry={8}
-          fill="#cbd5e1"
-          opacity={0.35}
-          pointerEvents="none"
-        />
       </svg>
     </div>
   );

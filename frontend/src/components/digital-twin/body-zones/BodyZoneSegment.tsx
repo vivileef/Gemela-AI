@@ -56,9 +56,9 @@ export function BodyZoneSegment({
   const baseTone = zoneTones[zone.riskLevel];
   const tone: ZoneTone = {
     ...baseTone,
-    stroke: isActive ? baseTone.activeStroke : baseTone.stroke,
-    strokeWidth: isActive ? 4 : 2,
-    opacity: isActive ? 1 : 0.82,
+    stroke: isActive ? baseTone.activeStroke : 'transparent',
+    strokeWidth: isActive ? 3 : 0,
+    opacity: isActive ? 1 : 0.92,
   };
 
   function handleKeyDown(event: KeyboardEvent<SVGGElement>) {
