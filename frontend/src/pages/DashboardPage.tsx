@@ -23,6 +23,7 @@ import {
   isPatientsChangedStorageEvent,
   patientsService,
 } from '@/services/patients.service';
+import { useAuthStore } from '@/stores/auth.store';
 import type { AiReport, Patient, PatientEvolutionPoint, RecentActivity, RiskSummaryItem } from '@/types';
 
 function getMonthKey(date: Date): string {
@@ -137,6 +138,8 @@ function buildRecentActivity(patients: Patient[], reports: AiReport[]): RecentAc
 }
 
 export function DashboardPage() {
+  const user = useAuthStore((state) => state.user);
+  const isClinicalUser = user?.role === 'admin' || user?.role === 'medico';
   const [patients, setPatients] = useState<Patient[]>([]);
   const [reports, setReports] = useState<AiReport[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -149,13 +152,18 @@ export function DashboardPage() {
     setError(null);
 
     try {
-      const [nextPatients, nextReports] = await Promise.all([
-        patientsService.listPatients(),
-        aiService.listReports(),
-      ]);
-
-      setPatients(nextPatients);
-      setReports(nextReports);
+      if (isClinicalUser) {
+        const [nextPatients, nextReports] = await Promise.all([
+          patientsService.listPatients(),
+          aiService.listReports(),
+        ]);
+        setPatients(nextPatients);
+        setReports(nextReports);
+      } else {
+        const nextReports = await aiService.listReports();
+        setPatients([]);
+        setReports(nextReports);
+      }
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'No fue posible cargar el dashboard operativo.');
     } finally {
@@ -163,7 +171,7 @@ export function DashboardPage() {
         setIsLoading(false);
       }
     }
-  }, []);
+  }, [isClinicalUser]);
 
   useEffect(() => {
     const refreshDashboardData = () => {

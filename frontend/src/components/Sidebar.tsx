@@ -11,19 +11,20 @@ import {
   Users,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { getNavItemsForRole } from '@/lib/roles';
 import { Logo } from '@/components/Logo';
 import { useAuthStore } from '@/stores/auth.store';
 
-const NAV_ITEMS = [
-  { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-  { label: 'Pacientes', path: '/patients', icon: Users },
-  { label: 'Gemelas Digitales', path: '/digital-twins', icon: UserCircle },
-  { label: 'Consultas IA', path: '/consultations', icon: Brain },
-  { label: 'Reportes', path: '/reports', icon: FileText },
-  { label: 'Calendario', path: '/calendar', icon: Calendar },
-  { label: 'Mensajes', path: '/messages', icon: MessageSquare },
-  { label: 'Configuración', path: '/settings', icon: Settings },
-];
+const ICONS = {
+  LayoutDashboard,
+  Users,
+  UserCircle,
+  Brain,
+  FileText,
+  Calendar,
+  MessageSquare,
+  Settings,
+} as const;
 
 interface SidebarProps {
   isOpen: boolean;
@@ -35,6 +36,8 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const logout = useAuthStore((s) => s.logout);
   const isLoading = useAuthStore((s) => s.isLoading);
   const navigate = useNavigate();
+
+  const navItems = getNavItemsForRole(user?.role);
 
   const handleLogout = async () => {
     await logout();
@@ -64,25 +67,28 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
 
         <nav className="flex-1 overflow-y-auto px-4 py-5">
           <ul className="space-y-1">
-            {NAV_ITEMS.map(({ label, path, icon: Icon }) => (
-              <li key={path}>
-                <NavLink
-                  to={path}
-                  onClick={onClose}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium transition-colors',
-                      isActive
-                        ? 'bg-primary-50 text-primary-700 shadow-sm'
-                        : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900',
-                    )
-                  }
-                >
-                  <Icon className="h-5 w-5 shrink-0" />
-                  {label}
-                </NavLink>
-              </li>
-            ))}
+            {navItems.map(({ label, path, icon }) => {
+              const Icon = ICONS[icon];
+              return (
+                <li key={path}>
+                  <NavLink
+                    to={path}
+                    onClick={onClose}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium transition-colors',
+                        isActive
+                          ? 'bg-primary-50 text-primary-700 shadow-sm'
+                          : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900',
+                      )
+                    }
+                  >
+                    <Icon className="h-5 w-5 shrink-0" />
+                    {label}
+                  </NavLink>
+                </li>
+              );
+            })}
           </ul>
         </nav>
 

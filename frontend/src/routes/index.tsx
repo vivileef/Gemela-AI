@@ -9,7 +9,7 @@ import { ReportsPage } from '@/pages/ReportsPage';
 import { CalendarPage } from '@/pages/CalendarPage';
 import { MessagesPage } from '@/pages/MessagesPage';
 import { SettingsPage } from '@/pages/SettingsPage';
-import { ProtectedRoute, PublicRoute } from '@/routes/guards';
+import { ProtectedRoute, PublicRoute, RouteRoleGuard } from '@/routes/guards';
 
 export function AppRoutes() {
   return (
@@ -22,14 +22,30 @@ export function AppRoutes() {
       </Route>
 
       <Route element={<ProtectedRoute />}>
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/patients" element={<PatientsPage />} />
-        <Route path="/digital-twins" element={<DigitalTwinsPage />} />
-        <Route path="/consultations" element={<ConsultationsPage />} />
-        <Route path="/reports" element={<ReportsPage />} />
-        <Route path="/calendar" element={<CalendarPage />} />
-        <Route path="/messages" element={<MessagesPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
+        <Route element={<RouteRoleGuard path="/dashboard" />}>
+          <Route path="/dashboard" element={<DashboardPage />} />
+        </Route>
+        <Route element={<RouteRoleGuard path="/patients" />}>
+          <Route path="/patients" element={<PatientsPage />} />
+        </Route>
+        <Route element={<RouteRoleGuard path="/digital-twins" />}>
+          <Route path="/digital-twins" element={<DigitalTwinsPage />} />
+        </Route>
+        <Route element={<RouteRoleGuard path="/consultations" />}>
+          <Route path="/consultations" element={<ConsultationsPage />} />
+        </Route>
+        <Route element={<RouteRoleGuard path="/reports" />}>
+          <Route path="/reports" element={<ReportsPage />} />
+        </Route>
+        <Route element={<RouteRoleGuard path="/calendar" />}>
+          <Route path="/calendar" element={<CalendarPage />} />
+        </Route>
+        <Route element={<RouteRoleGuard path="/messages" />}>
+          <Route path="/messages" element={<MessagesPage />} />
+        </Route>
+        <Route element={<RouteRoleGuard path="/settings" />}>
+          <Route path="/settings" element={<SettingsPage />} />
+        </Route>
       </Route>
 
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

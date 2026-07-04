@@ -87,7 +87,7 @@ También puedes registrarte en `/register`.
 |------|---------------|------------------------------------------------|
 | 1    | ✅ Completa    | Arquitectura, UI, Login, Dashboard             |
 | 2    | ✅ Completa    | Backend, Auth real, roles, sesión persistente   |
-| 3    | Pendiente     | Pacientes persistentes, Gemela Digital       |
+| 3    | ✅ Completa    | Pacientes persistentes, Gemela Digital, reportes IA unificados |
 | 4    | Pendiente     | IA real (OpenAI/Gemini), tests, hardening      |
 
 ## Documentación

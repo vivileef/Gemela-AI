@@ -5,6 +5,8 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
+import { Skeleton, StatCardSkeleton } from '@/components/ui/Skeleton';
 import { formatDate } from '@/lib/utils';
 import { PatientTwinExplorer } from '@/components/digital-twin';
 import { patientsService } from '@/services/patients.service';
@@ -102,6 +104,9 @@ export function PatientsPage() {
   const [historyForm, setHistoryForm] = useState<HistoryFormState>(emptyHistoryForm);
   const [isSaving, setIsSaving] = useState(false);
   const [isHistorySaving, setIsHistorySaving] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     void loadPatients();
@@ -145,18 +150,32 @@ export function PatientsPage() {
     setHistoryForm(emptyHistoryForm());
   }, [selectedPatient]);
 
-  async function loadPatients() {
-    const data = await patientsService.listPatients();
-    setPatients(data);
+  async function loadPatients(showLoading = true) {
+    if (showLoading) {
+      setIsLoading(true);
+    }
+    setError(null);
 
-    if (!selectedPatientId && data[0]) {
-      setSelectedPatientId(data[0].id);
+    try {
+      const data = await patientsService.listPatients();
+      setPatients(data);
+
+      if (!selectedPatientId && data[0]) {
+        setSelectedPatientId(data[0].id);
+      }
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'No fue posible cargar los pacientes.');
+    } finally {
+      if (showLoading) {
+        setIsLoading(false);
+      }
     }
   }
 
   async function handleSavePatient(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setIsSaving(true);
+    setActionError(null);
 
     try {
       const savedPatient = await patientsService.savePatient(
@@ -180,8 +199,10 @@ export function PatientsPage() {
         selectedPatient?.id,
       );
 
-      await loadPatients();
+      await loadPatients(false);
       setSelectedPatientId(savedPatient.id);
+    } catch (saveError) {
+      setActionError(saveError instanceof Error ? saveError.message : 'No fue posible guardar el paciente.');
     } finally {
       setIsSaving(false);
     }
@@ -192,11 +213,17 @@ export function PatientsPage() {
       return;
     }
 
-    await patientsService.deletePatient(selectedPatient.id);
-    const remainingPatients = await patientsService.listPatients();
-    setPatients(remainingPatients);
-    setSelectedPatientId(remainingPatients[0]?.id ?? '');
-    setPatientForm(emptyPatientForm());
+    setActionError(null);
+
+    try {
+      await patientsService.deletePatient(selectedPatient.id);
+      const remainingPatients = await patientsService.listPatients();
+      setPatients(remainingPatients);
+      setSelectedPatientId(remainingPatients[0]?.id ?? '');
+      setPatientForm(emptyPatientForm());
+    } catch (deleteError) {
+      setActionError(deleteError instanceof Error ? deleteError.message : 'No fue posible eliminar el paciente.');
+    }
   }
 
   async function handleAddHistory(event: React.FormEvent<HTMLFormElement>) {
@@ -207,11 +234,14 @@ export function PatientsPage() {
     }
 
     setIsHistorySaving(true);
+    setActionError(null);
 
     try {
       await patientsService.addHistoryEntry(selectedPatient.id, historyForm);
-      await loadPatients();
+      await loadPatients(false);
       setHistoryForm(emptyHistoryForm());
+    } catch (historyError) {
+      setActionError(historyError instanceof Error ? historyError.message : 'No fue posible registrar el historial.');
     } finally {
       setIsHistorySaving(false);
     }
@@ -219,7 +249,19 @@ export function PatientsPage() {
 
   return (
     <AppLayout title="Pacientes">
+      <PageErrorBanner error={error} onRetry={() => void loadPatients()} />
+      {actionError && <PageErrorBanner error={actionError} />}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {isLoading ? (
+          <>
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+          </>
+        ) : (
+          <>
         <Card>
           <div className="flex items-center justify-between">
             <div>
@@ -256,6 +298,8 @@ export function PatientsPage() {
             <AlertTriangle className="h-5 w-5 text-red-600" />
           </div>
         </Card>
+          </>
+        )}
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
@@ -263,7 +307,12 @@ export function PatientsPage() {
           <CardHeader title="Registro de pacientes" subtitle="Selecciona, crea, edita o elimina un paciente." />
 
           <div className="space-y-3">
-            {patients.map((patient) => (
+            {isLoading ? (
+              Array.from({ length: 4 }).map((_, index) => (
+                <Skeleton key={index} className="h-24 w-full rounded-2xl" />
+              ))
+            ) : patients.length ? (
+              patients.map((patient) => (
               <button
                 key={patient.id}
                 type="button"
@@ -288,7 +337,10 @@ export function PatientsPage() {
                   <Badge variant="neutral">{formatDate(patient.updatedAt)}</Badge>
                 </div>
               </button>
-            ))}
+            ))
+            ) : (
+              <p className="text-sm text-slate-500">No hay pacientes registrados.</p>
+            )}
           </div>
         </Card>
 
