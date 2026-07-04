@@ -4,6 +4,7 @@ import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { EvolutionChart } from '@/components/charts/EvolutionChart';
+import { DigitalTwinView } from '@/components/digital-twin';
 import { patientsService } from '@/services/patients.service';
 import type { DigitalTwinSummary, Patient } from '@/types';
 
@@ -30,6 +31,11 @@ export function DigitalTwinsPage() {
 
     void loadSummary(selectedPatientId);
   }, [selectedPatientId]);
+
+  const selectedPatient = useMemo(
+    () => patients.find((patient) => patient.id === selectedPatientId) ?? null,
+    [patients, selectedPatientId],
+  );
 
   const overview = useMemo(() => {
     const total = patients.length;
@@ -135,75 +141,62 @@ export function DigitalTwinsPage() {
         </Card>
 
         <div className="space-y-6">
-          {summary ? (
+          {selectedPatient ? (
             <>
-              <Card padding="lg">
-                <CardHeader
-                  title={summary.patientName}
-                  subtitle="Resumen visual simple del estado general, indicadores y evolución."
-                />
+              <DigitalTwinView patient={selectedPatient} summary={summary} />
 
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
-                  <div className="rounded-3xl bg-gradient-to-br from-primary-600 via-primary-500 to-fuchsia-500 p-6 text-white">
-                    <p className="text-sm text-primary-100">Estado general</p>
-                    <p className="mt-2 text-3xl font-semibold">{summary.healthScore}/100</p>
-                    <p className="mt-3 text-sm text-primary-50">{summary.state}</p>
-                    <Badge variant="neutral" className="mt-4 bg-white/15 text-white ring-white/25">
-                      Riesgo {summary.riskLevel}
-                    </Badge>
-                  </div>
+              {summary && (
+                <>
+                  <Card padding="lg">
+                    <CardHeader
+                      title="Evolución del estado"
+                      subtitle="Tendencia del score de salud en los últimos meses."
+                    />
+                    <div className="rounded-3xl border border-slate-100 p-4">
+                      <EvolutionChart
+                        data={summary.evolution.map((point) => ({
+                          month: point.month,
+                          patients: point.score,
+                        }))}
+                      />
+                    </div>
+                  </Card>
 
-                  <div className="space-y-4">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">Indicadores</p>
-                      <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
-                        {summary.indicators.map((indicator) => (
-                          <div key={indicator.label} className="rounded-2xl border border-slate-100 p-4">
-                            <p className="text-xs uppercase tracking-wide text-slate-500">{indicator.label}</p>
-                            <p className="mt-1 text-lg font-semibold text-slate-900">{indicator.value}</p>
-                            <p className="mt-2 text-sm text-slate-500">{indicator.note}</p>
-                          </div>
+                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    <Card padding="lg">
+                      <CardHeader
+                        title="Riesgos detectados"
+                        subtitle="Hallazgos informativos para seguimiento preventivo."
+                      />
+                      <ul className="space-y-3 text-sm text-slate-600">
+                        {summary.risks.map((risk) => (
+                          <li key={risk} className="rounded-2xl bg-slate-50 px-4 py-3">
+                            {risk}
+                          </li>
                         ))}
-                      </div>
-                    </div>
+                      </ul>
+                    </Card>
 
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">Evolución</p>
-                      <div className="mt-3 rounded-3xl border border-slate-100 p-4">
-                        <EvolutionChart data={summary.evolution.map((point) => ({ month: point.month, patients: point.score }))} />
-                      </div>
-                    </div>
+                    <Card padding="lg">
+                      <CardHeader
+                        title="Recomendaciones preventivas"
+                        subtitle="Sugerencias de acompañamiento y autocuidado."
+                      />
+                      <ul className="space-y-3 text-sm text-slate-600">
+                        {summary.recommendations.map((recommendation) => (
+                          <li key={recommendation} className="rounded-2xl bg-slate-50 px-4 py-3">
+                            {recommendation}
+                          </li>
+                        ))}
+                      </ul>
+                    </Card>
                   </div>
-                </div>
-              </Card>
 
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <Card padding="lg">
-                  <CardHeader title="Riesgos detectados" subtitle="Hallazgos informativos para seguimiento preventivo." />
-                  <ul className="space-y-3 text-sm text-slate-600">
-                    {summary.risks.map((risk) => (
-                      <li key={risk} className="rounded-2xl bg-slate-50 px-4 py-3">
-                        {risk}
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
-
-                <Card padding="lg">
-                  <CardHeader title="Recomendaciones preventivas" subtitle="Sugerencias de acompañamiento y autocuidado." />
-                  <ul className="space-y-3 text-sm text-slate-600">
-                    {summary.recommendations.map((recommendation) => (
-                      <li key={recommendation} className="rounded-2xl bg-slate-50 px-4 py-3">
-                        {recommendation}
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
-              </div>
-
-              <p className="rounded-2xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                {summary.warning}
-              </p>
+                  <p className="rounded-2xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                    {summary.warning}
+                  </p>
+                </>
+              )}
             </>
           ) : (
             <Card padding="lg">
