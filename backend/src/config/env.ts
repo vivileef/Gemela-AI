@@ -7,6 +7,17 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  FRONTEND_URL: z.string().url().optional(),
+  REQUIRE_MEDICO_EMAIL_VERIFICATION: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => {
+      if (value !== undefined) {
+        return value === 'true';
+      }
+
+      return process.env.NODE_ENV === 'production';
+    }),
   AI_PROVIDER: z.enum(['openai', 'gemini']).default('openai'),
   AI_MODE: z.enum(['mock', 'live']).default('mock'),
   OPENAI_API_KEY: z.string().optional(),

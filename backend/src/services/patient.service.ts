@@ -23,9 +23,40 @@ export class PatientService {
   async listPatients(context: PatientAccessContext): Promise<PatientDto[]> {
     const patients = context.roles.includes('admin')
       ? await this.patientRepository.findManyAll()
-      : await this.patientRepository.findManyByOwner(context.userProfileId);
+      : context.roles.includes('paciente')
+        ? await this.patientRepository.findManyByLinkedUser(context.userProfileId)
+        : await this.patientRepository.findManyByOwner(context.userProfileId);
 
     return patients.map((patient) => this.mapToDto(patient));
+  }
+
+  async linkAccountOnRegistration(userProfileId: string, email: string, fullName: string): Promise<PatientDto | null> {
+    const matchedRecord = await this.patientRepository.findUnlinkedByContactEmail(email);
+
+    if (matchedRecord) {
+      const existingLinked = await this.patientRepository.findManyByLinkedUser(userProfileId);
+
+      for (const existing of existingLinked) {
+        if (existing.id === matchedRecord.id) {
+          return this.mapToDto(existing);
+        }
+
+        if (existing.ownerUserProfileId === userProfileId) {
+          await this.patientRepository.delete(existing.id);
+        }
+      }
+
+      const linked = await this.patientRepository.linkToUserProfile(matchedRecord.id, userProfileId);
+      return this.mapToDto(linked);
+    }
+
+    const existingLinked = await this.patientRepository.findManyByLinkedUser(userProfileId);
+    if (existingLinked.length > 0) {
+      return this.mapToDto(existingLinked[0]);
+    }
+
+    const patient = await this.createSelfServicePatient(userProfileId, email, fullName);
+    return this.mapToDto(patient);
   }
 
   async getPatient(context: PatientAccessContext, patientId: string): Promise<PatientDto> {
@@ -34,6 +65,7 @@ export class PatientService {
   }
 
   async createPatient(context: PatientAccessContext, input: CreatePatientInput): Promise<PatientDto> {
+    this.assertCanManagePatients(context);
     const metrics = this.calculateMetrics(input, []);
     const patient = await this.patientRepository.create(context.userProfileId, {
       ...input,
@@ -44,6 +76,7 @@ export class PatientService {
   }
 
   async updatePatient(context: PatientAccessContext, patientId: string, input: UpdatePatientInput): Promise<PatientDto> {
+    this.assertCanManagePatients(context);
     const existing = await this.requireAccessiblePatient(context, patientId);
     const metrics = this.calculateMetrics(input, existing.history);
     const patient = await this.patientRepository.update(patientId, {
@@ -55,6 +88,7 @@ export class PatientService {
   }
 
   async deletePatient(context: PatientAccessContext, patientId: string): Promise<void> {
+    this.assertCanManagePatients(context);
     await this.requireAccessiblePatient(context, patientId);
     await this.patientRepository.delete(patientId);
   }
@@ -64,6 +98,7 @@ export class PatientService {
     patientId: string,
     input: AddHistoryEntryInput,
   ): Promise<PatientDto> {
+    this.assertCanManagePatients(context);
     await this.requireAccessiblePatient(context, patientId);
     await this.patientRepository.addHistoryEntry(patientId, input);
 
@@ -118,6 +153,14 @@ export class PatientService {
     return this.mapToAiInput(patient);
   }
 
+  private assertCanManagePatients(context: PatientAccessContext): void {
+    if (context.roles.includes('admin') || context.roles.includes('medico')) {
+      return;
+    }
+
+    throw new HttpError(403, 'No tienes permisos para modificar pacientes.');
+  }
+
   private async requireAccessiblePatient(context: PatientAccessContext, patientId: string): Promise<PatientRecord> {
     const patient = await this.patientRepository.findById(patientId);
 
@@ -126,10 +169,40 @@ export class PatientService {
     }
 
     if (!context.roles.includes('admin') && patient.ownerUserProfileId !== context.userProfileId) {
-      throw new HttpError(403, 'No tienes permisos para acceder a este paciente.');
+      if (!context.roles.includes('paciente') || patient.linkedUserProfileId !== context.userProfileId) {
+        throw new HttpError(403, 'No tienes permisos para acceder a este paciente.');
+      }
     }
 
     return patient;
+  }
+
+  private async createSelfServicePatient(userProfileId: string, email: string, fullName: string): Promise<PatientRecord> {
+    const input: CreatePatientInput = {
+      fullName,
+      age: 30,
+      weightKg: 65,
+      heightCm: 165,
+      bloodPressure: '120/80 mmHg',
+      medicalHistorySummary: 'Ficha clínica creada al registrarse. Completa tu información con tu médico.',
+      medications: [],
+      allergies: [],
+      menstrualCycle: {
+        regular: true,
+        lastPeriod: new Date().toISOString().slice(0, 10),
+        cycleLength: 28,
+      },
+      pregnancies: 0,
+      observations: 'Perfil inicial generado automáticamente al crear la cuenta.',
+      contactEmail: email,
+    };
+
+    const metrics = this.calculateMetrics(input, []);
+    return this.patientRepository.create(userProfileId, {
+      ...input,
+      ...metrics,
+      linkedUserProfileId: userProfileId,
+    });
   }
 
   private calculateMetrics(
@@ -311,6 +384,7 @@ export class PatientService {
       menstrualCycle: patient.menstrualCycle,
       pregnancies: patient.pregnancies,
       observations: patient.observations,
+      contactEmail: patient.contactEmail,
       riskLevel: patient.riskLevel,
       status: patient.status,
       history: patient.history.map((entry) => ({

@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
   --color-primary-50: #f5f3ff;
   --color-primary-100: #ede9fe;
@@ -12,14 +14,48 @@
   --color-primary-800: #5b21b6;
   --color-primary-900: #4c1d95;
 
-  --color-sidebar: #1e1b4b;
-  --color-sidebar-hover: #312e81;
-  --color-sidebar-active: #4338ca;
-
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-
   --radius-card: 1rem;
   --radius-button: 0.75rem;
+}
+
+:root {
+  --surface: #ffffff;
+  --surface-muted: #f8fafc;
+  --surface-elevated: #ffffff;
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --border: #e2e8f0;
+  --app-bg: #f4f2fb;
+  --accent-soft: rgba(124, 58, 237, 0.08);
+  --accent-glow: rgba(139, 92, 246, 0.18);
+  --shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="light"] {
+  --surface: #ffffff;
+  --surface-muted: #f8fafc;
+  --surface-elevated: #ffffff;
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --border: #e2e8f0;
+  --app-bg: #f4f2fb;
+  --accent-soft: rgba(124, 58, 237, 0.08);
+  --accent-glow: rgba(139, 92, 246, 0.18);
+  --shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="dark"] {
+  --surface: #14121f;
+  --surface-muted: #1a1728;
+  --surface-elevated: #1f1b2e;
+  --text: #f3f0ff;
+  --text-muted: #a89ec7;
+  --border: #2d2840;
+  --app-bg: #0c0a14;
+  --accent-soft: rgba(139, 92, 246, 0.12);
+  --accent-glow: rgba(167, 139, 250, 0.22);
+  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.45);
 }
 
 * {
@@ -31,8 +67,8 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #f8fafc;
-  color: #1e293b;
+  background-color: var(--app-bg);
+  color: var(--text);
 }
 
 #root {
@@ -49,10 +85,18 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #4c4468;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
+  background: #6b6290;
+}
+
+[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
+
+[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }

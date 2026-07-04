@@ -22,6 +22,7 @@ export const createPatientSchema = z.object({
   menstrualCycle: menstrualCycleSchema,
   pregnancies: z.number().int().min(0),
   observations: z.string().default(''),
+  contactEmail: z.union([z.string().trim().email(), z.literal('')]).optional(),
 });
 
 export const updatePatientSchema = createPatientSchema;
@@ -68,6 +69,7 @@ export interface PatientDto {
   menstrualCycle: PatientMenstrualCycleDto;
   pregnancies: number;
   observations: string;
+  contactEmail?: string | null;
   riskLevel: PatientRiskLevel;
   status: PatientStatus;
   history: MedicalHistoryEntryDto[];

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Send, MessageSquare, UserRound } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -8,10 +8,6 @@ import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { productivityService } from '@/services/productivity.service';
 import { useAuthStore } from '@/stores/auth.store';
 import type { ChatMessage, Conversation } from '@/types';
-
-function senderLabel(sender: ChatMessage['sender']) {
-  return sender === 'medico' ? 'Médico' : sender === 'paciente' ? 'Paciente' : 'Sistema';
-}
 
 export function MessagesPage() {
   const user = useAuthStore((state) => state.user);
@@ -23,43 +19,39 @@ export function MessagesPage() {
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadConversations = useCallback(async () => {
-    setIsLoading(true);
+  const loadConversations = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
     setError(null);
-
     try {
-      const nextConversations = await productivityService.listConversations();
-      setConversations(nextConversations);
-      setSelectedConversationId((currentId) => {
-        if (currentId && nextConversations.some((conversation) => conversation.id === currentId)) {
-          return currentId;
-        }
-
-        return nextConversations[0]?.id ?? '';
-      });
+      const next = await productivityService.listConversations();
+      setConversations(next);
+      setSelectedConversationId((current) =>
+        current && next.some((c) => c.id === current) ? current : next[0]?.id ?? '',
+      );
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'No fue posible cargar las conversaciones.');
+      setError(loadError instanceof Error ? loadError.message : 'Error al cargar conversaciones');
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   }, []);
 
-  const loadMessages = useCallback(async (conversationId: string) => {
+  const loadMessages = useCallback(async (conversationId: string, silent = false) => {
     if (!conversationId) {
       setMessages([]);
       return;
     }
-
     try {
       const nextMessages = await productivityService.listMessages(conversationId);
       setMessages(nextMessages);
-      setConversations((currentConversations) =>
-        currentConversations.map((conversation) =>
-          conversation.id === conversationId ? { ...conversation, unread: 0 } : conversation,
-        ),
-      );
+      if (!silent) {
+        setConversations((current) =>
+          current.map((c) => (c.id === conversationId ? { ...c, unread: 0 } : c)),
+        );
+      }
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'No fue posible cargar los mensajes.');
+      if (!silent) {
+        setError(loadError instanceof Error ? loadError.message : 'Error al cargar mensajes');
+      }
     }
   }, []);
 
@@ -68,32 +60,32 @@ export function MessagesPage() {
   }, [loadConversations]);
 
   useEffect(() => {
-    if (!selectedConversationId) {
-      return;
-    }
-
+    if (!selectedConversationId) return;
     void loadMessages(selectedConversationId);
-  }, [selectedConversationId, loadMessages]);
+    const interval = window.setInterval(() => {
+      void loadMessages(selectedConversationId, true);
+      void loadConversations(true);
+    }, 4000);
+    return () => window.clearInterval(interval);
+  }, [selectedConversationId, loadMessages, loadConversations]);
 
   const selectedConversation = useMemo(
-    () => conversations.find((conversation) => conversation.id === selectedConversationId) ?? null,
+    () => conversations.find((c) => c.id === selectedConversationId) ?? null,
     [conversations, selectedConversationId],
   );
 
-  async function handleSend() {
-    if (!selectedConversation || !draft.trim()) {
-      return;
-    }
+  const outgoingRole = user?.role === 'paciente' ? 'paciente' : 'medico';
 
+  async function handleSend() {
+    if (!selectedConversation || !draft.trim()) return;
     setIsSending(true);
     setError(null);
-
     try {
       const message = await productivityService.sendMessage(selectedConversation.id, draft.trim());
-      setMessages((currentMessages) => [...currentMessages, message]);
+      setMessages((current) => [...current, message]);
       setDraft('');
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : 'No fue posible enviar el mensaje.');
+      setError(sendError instanceof Error ? sendError.message : 'Error al enviar');
     } finally {
       setIsSending(false);
     }
@@ -103,130 +95,73 @@ export function MessagesPage() {
     <AppLayout title="Mensajes">
       <PageErrorBanner error={error} onRetry={() => void loadConversations()} />
 
-      {isLoading ? (
-        <div className="rounded-2xl border border-slate-100 bg-white px-6 py-12 text-center text-sm text-slate-500">
-          Cargando mensajes...
-        </div>
-      ) : (
-        <>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-500">Conversaciones</p>
-              <p className="mt-1 text-2xl font-semibold text-slate-900">{conversations.length}</p>
-            </div>
-            <MessageSquare className="h-5 w-5 text-primary-600" />
-          </div>
-        </Card>
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-500">No leídos</p>
-              <p className="mt-1 text-2xl font-semibold text-slate-900">
-                {conversations.reduce((sum, conversation) => sum + conversation.unread, 0)}
-              </p>
-            </div>
-            <UserRound className="h-5 w-5 text-blue-600" />
-          </div>
-        </Card>
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-500">Mensajes</p>
-              <p className="mt-1 text-2xl font-semibold text-slate-900">{messages.length}</p>
-            </div>
-            <Send className="h-5 w-5 text-emerald-600" />
-          </div>
-        </Card>
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-500">Perfil activo</p>
-              <p className="mt-1 text-2xl font-semibold text-slate-900">{user?.role ?? 'N/D'}</p>
-            </div>
-            <MessageSquare className="h-5 w-5 text-fuchsia-600" />
-          </div>
-        </Card>
-      </div>
-
-      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
-        <Card padding="lg" className="h-fit">
-          <CardHeader title="Bandeja" subtitle="Selecciona la conversación para responder." />
-
-          <div className="space-y-3">
-            {conversations.map((conversation) => (
-              <button
-                key={conversation.id}
-                type="button"
-                onClick={() => setSelectedConversationId(conversation.id)}
-                className={`w-full rounded-2xl border px-4 py-3 text-left transition-colors ${
-                  selectedConversationId === conversation.id
-                    ? 'border-primary-200 bg-primary-50/70'
-                    : 'border-slate-100 bg-white hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="font-medium text-slate-900">{conversation.name}</p>
-                    <p className="mt-0.5 text-sm text-slate-500 capitalize">{conversation.role}</p>
+      <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <Card padding="sm" className="flex flex-col overflow-hidden">
+          <CardHeader title="Conversaciones" className="mb-2" />
+          <div className="flex-1 space-y-2 overflow-y-auto pr-1">
+            {isLoading ? (
+              <p className="text-sm text-[var(--text-muted)]">Cargando...</p>
+            ) : (
+              conversations.map((conversation) => (
+                <button
+                  key={conversation.id}
+                  type="button"
+                  onClick={() => setSelectedConversationId(conversation.id)}
+                  className={`w-full rounded-xl border px-3 py-2.5 text-left ${
+                    selectedConversationId === conversation.id
+                      ? 'border-primary-500/50 bg-primary-500/10'
+                      : 'border-[var(--border)] hover:bg-[var(--surface-muted)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-sm font-medium text-[var(--text)]">{conversation.name}</p>
+                    {!!conversation.unread && <Badge variant="warning">{conversation.unread}</Badge>}
                   </div>
-                  {!!conversation.unread && <Badge variant="warning">{conversation.unread}</Badge>}
-                </div>
-              </button>
-            ))}
-
-            {!conversations.length && (
-              <p className="text-sm text-slate-500">No hay conversaciones disponibles.</p>
+                </button>
+              ))
             )}
           </div>
         </Card>
 
-        <Card padding="lg" className="flex min-h-[34rem] flex-col">
-          <CardHeader
-            title={selectedConversation?.name ?? 'Sin conversación'}
-            subtitle="Mensajes con estilo clínico y tono breve, listos para seguimiento."
-          />
-
-          <div className="flex-1 space-y-3 overflow-y-auto pr-1">
+        <Card padding="lg" className="flex flex-col overflow-hidden">
+          <CardHeader title={selectedConversation?.name ?? 'Mensajes'} className="mb-2 shrink-0" />
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
             {messages.map((message) => {
-              const isOutgoing = message.sender === (user?.role === 'paciente' ? 'paciente' : 'medico');
-
+              const isOutgoing = message.sender === outgoingRole;
               return (
                 <div key={message.id} className={`flex ${isOutgoing ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[80%] rounded-3xl px-4 py-3 ${isOutgoing ? 'bg-primary-600 text-white' : 'bg-slate-50 text-slate-700'}`}>
-                    <p className="text-xs font-medium uppercase tracking-[0.18em] opacity-70">
-                      {senderLabel(message.sender)}
-                    </p>
-                    <p className="mt-1 text-sm">{message.content}</p>
-                    <p className={`mt-2 text-[11px] ${isOutgoing ? 'text-primary-100' : 'text-slate-400'}`}>
+                  <div
+                    className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${
+                      isOutgoing ? 'bg-primary-600 text-white' : 'border border-[var(--border)] text-[var(--text)]'
+                    }`}
+                  >
+                    {message.content}
+                    <p className={`mt-1 text-[10px] ${isOutgoing ? 'text-primary-100' : 'text-[var(--text-muted)]'}`}>
                       {new Date(message.createdAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
                     </p>
                   </div>
                 </div>
               );
             })}
+            {!messages.length && (
+              <p className="text-center text-sm text-[var(--text-muted)]">Sin mensajes</p>
+            )}
           </div>
-
-          <div className="mt-4 border-t border-slate-100 pt-4">
-            <div className="flex gap-3">
-              <textarea
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                rows={3}
-                placeholder="Escribe un mensaje breve y claro..."
-                className="flex-1 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-                disabled={!selectedConversation || isSending}
-              />
-              <Button onClick={() => void handleSend()} className="self-end" disabled={!selectedConversation || isSending} isLoading={isSending}>
-                Enviar
-              </Button>
-            </div>
+          <div className="mt-3 flex shrink-0 gap-2 border-t border-[var(--border)] pt-3">
+            <input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && void handleSend()}
+              placeholder="Escribe un mensaje..."
+              disabled={!selectedConversation || isSending}
+              className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-primary-500"
+            />
+            <Button onClick={() => void handleSend()} disabled={!selectedConversation || isSending} isLoading={isSending}>
+              <Send className="h-4 w-4" />
+            </Button>
           </div>
         </Card>
       </div>
-        </>
-      )}
     </AppLayout>
   );
 }

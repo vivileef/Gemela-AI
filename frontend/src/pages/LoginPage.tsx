@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -19,6 +19,8 @@ type LoginForm = z.infer<typeof loginSchema>;
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const verified = searchParams.get('verified') === '1';
   const { login, isLoading, error, clearError } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
 
@@ -73,6 +75,12 @@ export function LoginPage() {
       <p className="mt-1 text-sm text-slate-500">
         Accede a tu panel de gemelas digitales
       </p>
+
+      {verified && (
+        <div className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          Correo verificado correctamente. Ya puedes iniciar sesión.
+        </div>
+      )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5">
         <Input
@@ -133,13 +141,14 @@ export function LoginPage() {
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-slate-500">
+      <p className="mt-6 text-center text-sm text-[var(--text-muted)]">
         ¿No tienes cuenta?{' '}
-        <Link
-          to="/register"
-          className="font-medium text-primary-600 hover:text-primary-700"
-        >
-          Regístrate
+        <Link to="/register/medico" className="font-medium text-primary-500 hover:text-primary-400">
+          Registro médico
+        </Link>
+        {' · '}
+        <Link to="/register/paciente" className="font-medium text-primary-500 hover:text-primary-400">
+          Registro paciente
         </Link>
       </p>
 

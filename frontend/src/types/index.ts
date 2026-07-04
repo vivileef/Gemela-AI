@@ -39,8 +39,9 @@ export interface RegisterCredentials {
 
 export interface AuthResponse {
   user: User;
-  token: string;
+  token: string | null;
   refreshToken: string | null;
+  emailConfirmationRequired?: boolean;
 }
 
 export interface DashboardStats {
@@ -108,6 +109,7 @@ export interface Patient {
   menstrualCycle: PatientMenstrualCycle;
   pregnancies: number;
   observations: string;
+  contactEmail?: string | null;
   riskLevel: PatientRiskLevel;
   status: PatientStatus;
   history: MedicalHistoryEntry[];
@@ -160,6 +162,8 @@ export interface AiAnalysisInput {
 export type ReportCategory = 'seguimiento' | 'consulta' | 'laboratorio' | 'observacion';
 export type EventStatus = 'programada' | 'realizada' | 'pendiente';
 export type ConversationRole = 'medico' | 'paciente' | 'sistema';
+export type AppTheme = 'light' | 'dark';
+export type AppLanguage = 'es' | 'en';
 
 export interface ManualReport {
   id: string;
@@ -208,4 +212,6 @@ export interface UserSettings {
   emailUpdates: boolean;
   compactMode: boolean;
   accent: 'purple' | 'violet';
+  theme: AppTheme;
+  language: AppLanguage;
 }

@@ -5,6 +5,8 @@ import type { AddHistoryEntryInput, CreatePatientInput, UpdatePatientInput } fro
 type PatientRow = {
   id: string;
   owner_user_profile_id: string;
+  linked_user_profile_id: string | null;
+  contact_email: string | null;
   full_name: string;
   age: number;
   weight_kg: number;
@@ -40,7 +42,7 @@ export class PatientRepository {
     const { data, error } = await this.supabase
       .from('patients')
       .select(
-        'id, owner_user_profile_id, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, created_at, updated_at',
+        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, created_at, updated_at',
       )
       .eq('owner_user_profile_id', ownerUserProfileId)
       .order('updated_at', { ascending: false });
@@ -57,7 +59,7 @@ export class PatientRepository {
     const { data, error } = await this.supabase
       .from('patients')
       .select(
-        'id, owner_user_profile_id, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, created_at, updated_at',
+        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, created_at, updated_at',
       )
       .order('updated_at', { ascending: false });
 
@@ -73,7 +75,7 @@ export class PatientRepository {
     const { data, error } = await this.supabase
       .from('patients')
       .select(
-        'id, owner_user_profile_id, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, created_at, updated_at',
+        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, created_at, updated_at',
       )
       .eq('id', id)
       .maybeSingle();
@@ -89,11 +91,69 @@ export class PatientRepository {
     return this.mapPatientRow(data as PatientRow);
   }
 
-  async create(ownerUserProfileId: string, input: CreatePatientInput & { bmi: number; riskLevel: string; status: string }): Promise<PatientRecord> {
+  async findManyByLinkedUser(linkedUserProfileId: string): Promise<PatientRecord[]> {
+    const { data, error } = await this.supabase
+      .from('patients')
+      .select(
+        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, created_at, updated_at',
+      )
+      .eq('linked_user_profile_id', linkedUserProfileId)
+      .order('updated_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`No fue posible listar las fichas vinculadas: ${error.message}`);
+    }
+
+    const patients = (data ?? []) as PatientRow[];
+    return Promise.all(patients.map((row) => this.mapPatientRow(row)));
+  }
+
+  async findUnlinkedByContactEmail(email: string): Promise<PatientRecord | null> {
+    const { data, error } = await this.supabase
+      .from('patients')
+      .select(
+        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, created_at, updated_at',
+      )
+      .is('linked_user_profile_id', null)
+      .ilike('contact_email', email)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`No fue posible buscar la ficha clínica: ${error.message}`);
+    }
+
+    if (!data) {
+      return null;
+    }
+
+    return this.mapPatientRow(data as PatientRow);
+  }
+
+  async linkToUserProfile(patientId: string, linkedUserProfileId: string): Promise<PatientRecord> {
+    const { data, error } = await this.supabase
+      .from('patients')
+      .update({ linked_user_profile_id: linkedUserProfileId })
+      .eq('id', patientId)
+      .is('linked_user_profile_id', null)
+      .select(
+        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, created_at, updated_at',
+      )
+      .single();
+
+    if (error || !data) {
+      throw new Error(`No fue posible vincular la ficha clínica: ${error?.message ?? 'sin datos'}`);
+    }
+
+    return this.mapPatientRow(data as PatientRow);
+  }
+
+  async create(ownerUserProfileId: string, input: CreatePatientInput & { bmi: number; riskLevel: string; status: string; linkedUserProfileId?: string | null }): Promise<PatientRecord> {
     const { data, error } = await this.supabase
       .from('patients')
       .insert({
         owner_user_profile_id: ownerUserProfileId,
+        linked_user_profile_id: input.linkedUserProfileId ?? null,
+        contact_email: input.contactEmail?.trim() || null,
         full_name: input.fullName,
         age: input.age,
         weight_kg: input.weightKg,
@@ -110,7 +170,7 @@ export class PatientRepository {
         status: input.status,
       })
       .select(
-        'id, owner_user_profile_id, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, created_at, updated_at',
+        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, created_at, updated_at',
       )
       .single();
 
@@ -129,6 +189,7 @@ export class PatientRepository {
       .from('patients')
       .update({
         full_name: input.fullName,
+        contact_email: input.contactEmail?.trim() || null,
         age: input.age,
         weight_kg: input.weightKg,
         height_cm: input.heightCm,
@@ -145,7 +206,7 @@ export class PatientRepository {
       })
       .eq('id', id)
       .select(
-        'id, owner_user_profile_id, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, created_at, updated_at',
+        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, created_at, updated_at',
       )
       .single();
 
@@ -190,6 +251,8 @@ export class PatientRepository {
     return {
       id: row.id,
       ownerUserProfileId: row.owner_user_profile_id,
+      linkedUserProfileId: row.linked_user_profile_id,
+      contactEmail: row.contact_email,
       fullName: row.full_name,
       age: row.age,
       weightKg: Number(row.weight_kg),

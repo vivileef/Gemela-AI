@@ -23,15 +23,13 @@ function mapAuthResponse(dto: {
   user: AuthUserDto;
   accessToken: string | null;
   refreshToken: string | null;
+  emailConfirmationRequired?: boolean;
 }): AuthResponse {
-  if (!dto.accessToken) {
-    throw new Error('El servidor no devolvió un token de acceso. Confirma tu correo e intenta de nuevo.');
-  }
-
   return {
     user: mapUser(dto.user),
     token: dto.accessToken,
     refreshToken: dto.refreshToken,
+    emailConfirmationRequired: dto.emailConfirmationRequired,
   };
 }
 
@@ -44,6 +42,7 @@ export class AuthService {
       user: AuthUserDto;
       accessToken: string | null;
       refreshToken: string | null;
+      emailConfirmationRequired?: boolean;
     }>('/api/auth/login', {
       method: 'POST',
       body: {
@@ -52,7 +51,12 @@ export class AuthService {
       },
     });
 
-    return mapAuthResponse(data);
+    const response = mapAuthResponse(data);
+    if (!response.token) {
+      throw new Error('El servidor no devolvió un token de acceso.');
+    }
+
+    return response;
   }
 
   async register(credentials: RegisterCredentials): Promise<AuthResponse> {
@@ -60,12 +64,20 @@ export class AuthService {
       user: AuthUserDto;
       accessToken: string | null;
       refreshToken: string | null;
+      emailConfirmationRequired?: boolean;
     }>('/api/auth/register', {
       method: 'POST',
       body: credentials,
     });
 
     return mapAuthResponse(data);
+  }
+
+  async resendVerification(email: string): Promise<void> {
+    await apiFetch<void>('/api/auth/resend-verification', {
+      method: 'POST',
+      body: { email },
+    });
   }
 
   async me(token: string): Promise<User> {
@@ -81,12 +93,18 @@ export class AuthService {
       user: AuthUserDto;
       accessToken: string | null;
       refreshToken: string | null;
+      emailConfirmationRequired?: boolean;
     }>('/api/auth/refresh', {
       method: 'POST',
       body: { refreshToken },
     });
 
-    return mapAuthResponse(data);
+    const response = mapAuthResponse(data);
+    if (!response.token) {
+      throw new Error('El servidor no devolvió un token de acceso.');
+    }
+
+    return response;
   }
 
   async logout(token: string | null): Promise<void> {

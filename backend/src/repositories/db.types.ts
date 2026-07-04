@@ -58,6 +58,8 @@ export interface MedicalHistoryRecord {
 export interface PatientRecord {
   id: string;
   ownerUserProfileId: string;
+  linkedUserProfileId: string | null;
+  contactEmail: string | null;
   fullName: string;
   age: number;
   weightKg: number;

@@ -20,151 +20,129 @@ const riskVariantMap = {
   high: 'danger' as const,
 };
 
-function statusVariant(status: Patient['status']) {
-  return {
-    stable: 'success' as const,
-    monitoring: 'info' as const,
-    attention: 'warning' as const,
-  }[status];
-}
-
 export function DigitalTwinPanel({ patient, summary, activeZone }: DigitalTwinPanelProps) {
   const healthScore = summary?.healthScore ?? estimateScore(patient);
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-3xl bg-gradient-to-br from-primary-600 via-primary-500 to-fuchsia-500 p-5 text-white">
-        <p className="text-sm text-primary-100">Estado general</p>
-        <p className="mt-1 text-3xl font-semibold">{healthScore}/100</p>
-        <p className="mt-2 text-sm text-primary-50">
+    <div className="flex max-h-[min(72vh,640px)] flex-col gap-4 overflow-hidden">
+      <div className="shrink-0 rounded-2xl bg-gradient-to-br from-primary-700 via-primary-600 to-fuchsia-600 p-4 text-white shadow-[var(--accent-glow)]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-primary-100">Estado general</p>
+            <p className="mt-1 text-3xl font-semibold">{healthScore}/100</p>
+          </div>
+          <div className="flex flex-wrap justify-end gap-1.5">
+            <Badge variant="neutral" className="bg-white/15 text-white ring-white/25">
+              {patientStatusLabel(patient.status)}
+            </Badge>
+            <Badge variant="neutral" className="bg-white/15 text-white ring-white/25">
+              Riesgo {patient.riskLevel}
+            </Badge>
+          </div>
+        </div>
+        <p className="mt-2 line-clamp-2 text-sm text-primary-50">
           {summary?.state ?? 'Resumen clínico basado en los datos registrados.'}
         </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Badge variant="neutral" className="bg-white/15 text-white ring-white/25">
-            {patientStatusLabel(patient.status)}
-          </Badge>
-          <Badge variant="neutral" className="bg-white/15 text-white ring-white/25">
-            Riesgo {patient.riskLevel}
-          </Badge>
-        </div>
       </div>
 
-      <div>
-        <p className="text-sm font-semibold text-slate-900">Datos de la paciente</p>
-        <dl className="mt-3 space-y-2 text-sm">
-          <div className="flex justify-between gap-4 rounded-2xl bg-slate-50 px-4 py-3">
-            <dt className="text-slate-500">Nombre</dt>
-            <dd className="font-medium text-slate-900">{patient.fullName}</dd>
-          </div>
-          <div className="flex justify-between gap-4 rounded-2xl bg-slate-50 px-4 py-3">
-            <dt className="text-slate-500">Edad</dt>
-            <dd className="font-medium text-slate-900">{patient.age} años</dd>
-          </div>
-          <div className="flex justify-between gap-4 rounded-2xl bg-slate-50 px-4 py-3">
-            <dt className="text-slate-500">Estado</dt>
-            <dd>
-              <Badge variant={statusVariant(patient.status)}>
-                {patientStatusLabel(patient.status)}
-              </Badge>
-            </dd>
-          </div>
-        </dl>
+      <div className="grid shrink-0 grid-cols-2 gap-2">
+        <CompactStat label="Edad" value={`${patient.age} años`} />
+        <CompactStat label="IMC" value={patient.bmi.toFixed(1)} />
+        <CompactStat label="Presión" value={patient.bloodPressure} />
+        <CompactStat
+          label="Ciclo"
+          value={patient.menstrualCycle.regular ? 'Regular' : 'Irregular'}
+        />
       </div>
 
-      <div>
-        <p className="text-sm font-semibold text-slate-900">Indicadores clave</p>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+        <div className="grid grid-cols-2 gap-2">
           <IndicatorCard
             icon={Scale}
-            label="IMC"
-            value={patient.bmi.toFixed(1)}
-            note={`${patient.weightKg} kg · ${patient.heightCm} cm`}
+            label="Peso / altura"
+            value={`${patient.weightKg} kg`}
+            note={`${patient.heightCm} cm`}
           />
           <IndicatorCard
             icon={HeartPulse}
-            label="Presión arterial"
-            value={patient.bloodPressure}
-            note="Última lectura registrada"
+            label="Historial"
+            value={`${patient.history.length}`}
+            note="Eventos clínicos"
           />
           <IndicatorCard
             icon={Activity}
-            label="Historial"
-            value={`${patient.history.length} eventos`}
-            note="Consultas, laboratorio y observaciones"
+            label="Estado"
+            value={patientStatusLabel(patient.status)}
+            note="Seguimiento actual"
           />
           <IndicatorCard
             icon={Droplets}
-            label="Ciclo menstrual"
-            value={patient.menstrualCycle.regular ? 'Regular' : 'Irregular'}
-            note={`Duración: ${patient.menstrualCycle.cycleLength} días`}
+            label="Ciclo"
+            value={`${patient.menstrualCycle.cycleLength} días`}
+            note="Duración promedio"
           />
         </div>
-      </div>
 
-      {patient.observations && (
-        <div className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Observaciones</p>
-          <p className="mt-2 text-sm text-slate-600">{patient.observations}</p>
+        {patient.observations && (
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+              Observaciones
+            </p>
+            <p className="mt-1 line-clamp-3 text-sm text-[var(--text-muted)]">{patient.observations}</p>
+          </div>
+        )}
+
+        <div className="rounded-xl border border-primary-500/20 bg-[var(--accent-soft)] px-3 py-3">
+          <div className="flex items-start gap-2">
+            <Stethoscope className="mt-0.5 h-4 w-4 shrink-0 text-primary-400" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-semibold text-[var(--text)]">{activeZone.label}</p>
+                <Badge variant={riskBadgeVariant(activeZone.riskLevel)}>
+                  {riskLabel(activeZone.riskLevel)}
+                </Badge>
+              </div>
+              <p className="mt-1 line-clamp-3 text-sm text-[var(--text-muted)]">{activeZone.summary}</p>
+
+              {activeZone.metrics.length > 0 && (
+                <dl className="mt-2 grid grid-cols-2 gap-2">
+                  {activeZone.metrics.map((metric) => (
+                    <div key={metric.label} className="rounded-lg bg-[var(--surface)]/60 px-2.5 py-2">
+                      <dt className="text-[10px] text-[var(--text-muted)]">{metric.label}</dt>
+                      <dd className="text-xs font-medium text-[var(--text)]">{metric.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </div>
+          </div>
         </div>
-      )}
 
-      {summary && summary.indicators.length > 0 && (
-        <div>
-          <p className="text-sm font-semibold text-slate-900">Indicadores del resumen</p>
-          <div className="mt-3 space-y-2">
-            {summary.indicators.map((indicator) => (
-              <div key={indicator.label} className="rounded-2xl border border-slate-100 px-4 py-3">
+        {summary && summary.indicators.length > 0 && (
+          <div className="space-y-2">
+            {summary.indicators.slice(0, 2).map((indicator) => (
+              <div key={indicator.label} className="rounded-xl border border-[var(--border)] px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs uppercase tracking-wide text-slate-500">{indicator.label}</p>
+                  <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                    {indicator.label}
+                  </p>
                   <Badge variant={riskVariantMap[summary.riskLevel]}>{indicator.trend}</Badge>
                 </div>
-                <p className="mt-1 font-semibold text-slate-900">{indicator.value}</p>
-                <p className="mt-1 text-sm text-slate-500">{indicator.note}</p>
+                <p className="mt-1 text-sm font-semibold text-[var(--text)]">{indicator.value}</p>
               </div>
             ))}
           </div>
-        </div>
-      )}
-
-      <div className="rounded-2xl border border-primary-100 bg-primary-50/60 px-4 py-4">
-        <div className="flex items-start gap-3">
-          <Stethoscope className="mt-0.5 h-5 w-5 shrink-0 text-primary-600" />
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="font-semibold text-slate-900">{activeZone.label}</p>
-              <Badge variant={riskBadgeVariant(activeZone.riskLevel)}>
-                Riesgo {riskLabel(activeZone.riskLevel)}
-              </Badge>
-            </div>
-            <p className="mt-2 text-sm text-slate-600">{activeZone.summary}</p>
-
-            {activeZone.metrics.length > 0 && (
-              <dl className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {activeZone.metrics.map((metric) => (
-                  <div key={metric.label} className="rounded-xl bg-white/80 px-3 py-2">
-                    <dt className="text-xs text-slate-500">{metric.label}</dt>
-                    <dd className="text-sm font-medium text-slate-900">{metric.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-
-            {activeZone.notes.length > 0 && (
-              <ul className="mt-3 space-y-2 text-sm text-slate-600">
-                {activeZone.notes.map((note) => (
-                  <li key={note} className="rounded-xl bg-white/70 px-3 py-2">
-                    {note}
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <p className="mt-3 text-xs text-slate-400">
-              Campos vinculados: {activeZone.sourceFields.join(', ')}
-            </p>
-          </div>
-        </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+function CompactStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2">
+      <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">{label}</p>
+      <p className="mt-0.5 text-sm font-semibold text-[var(--text)]">{value}</p>
     </div>
   );
 }
@@ -178,13 +156,13 @@ interface IndicatorCardProps {
 
 function IndicatorCard({ icon: Icon, label, value, note }: IndicatorCardProps) {
   return (
-    <div className="rounded-2xl border border-slate-100 p-4">
-      <div className="flex items-center gap-2 text-slate-500">
-        <Icon className="h-4 w-4" />
-        <p className="text-xs uppercase tracking-wide">{label}</p>
+    <div className="rounded-xl border border-[var(--border)] p-3">
+      <div className="flex items-center gap-1.5 text-[var(--text-muted)]">
+        <Icon className="h-3.5 w-3.5" />
+        <p className="text-[10px] uppercase tracking-wide">{label}</p>
       </div>
-      <p className="mt-2 text-lg font-semibold text-slate-900">{value}</p>
-      <p className="mt-1 text-sm text-slate-500">{note}</p>
+      <p className="mt-1 text-sm font-semibold text-[var(--text)]">{value}</p>
+      <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{note}</p>
     </div>
   );
 }

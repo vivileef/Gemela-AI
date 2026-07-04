@@ -39,9 +39,16 @@ export interface AuthUserDto {
   primaryRole: RoleDto | null;
 }
 
+export const resendVerificationSchema = z.object({
+  email: z.string().trim().email(),
+});
+
+export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;
+
 export interface AuthResponseDto {
   user: AuthUserDto;
   accessToken: string | null;
   refreshToken: string | null;
   tokenType: 'bearer';
+  emailConfirmationRequired?: boolean;
 }

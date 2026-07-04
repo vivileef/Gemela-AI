@@ -43,7 +43,7 @@ export function DigitalTwinView({ patient, summary }: DigitalTwinViewProps) {
     <Card padding="lg">
       <CardHeader
         title={patient.fullName}
-        subtitle="Explora las zonas críticas de la paciente. Haz clic en cada punto."
+        subtitle="Explora las zonas críticas. Los datos clínicos están al lado de la silueta."
         action={
           <Badge variant={riskBadgeVariant(activeZone.riskLevel)}>
             {activeZone.label} · {riskLabel(activeZone.riskLevel)}
@@ -51,16 +51,18 @@ export function DigitalTwinView({ patient, summary }: DigitalTwinViewProps) {
         }
       />
 
-      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <PatientTwinExplorer
-          patient={patient}
-          summary={summary}
-          size="xl"
-          embedded
-          activeZoneId={activeZoneId}
-          onZoneSelect={handleZoneSelect}
-          showCriticalPanel={false}
-        />
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-3">
+          <PatientTwinExplorer
+            patient={patient}
+            summary={summary}
+            size="lg"
+            embedded
+            activeZoneId={activeZoneId}
+            onZoneSelect={handleZoneSelect}
+            showCriticalPanel={false}
+          />
+        </div>
 
         <DigitalTwinPanel patient={patient} summary={summary} activeZone={activeZone} />
       </div>

@@ -10,6 +10,8 @@ interface SettingsRow {
   email_updates: boolean;
   compact_mode: boolean;
   accent: string;
+  theme: string;
+  language: string;
   created_at: string;
   updated_at: string;
 }
@@ -23,6 +25,8 @@ export interface UserSettingsRecord {
   emailUpdates: boolean;
   compactMode: boolean;
   accent: 'purple' | 'violet';
+  theme: 'light' | 'dark';
+  language: 'es' | 'en';
   createdAt: Date;
   updatedAt: Date;
 }
@@ -57,6 +61,8 @@ export class SettingsRepository {
           email_updates: input.emailUpdates,
           compact_mode: input.compactMode,
           accent: input.accent,
+          theme: input.theme,
+          language: input.language,
         },
         { onConflict: 'user_profile_id' },
       )
@@ -84,6 +90,8 @@ export class SettingsRepository {
       emailUpdates: true,
       compactMode: false,
       accent: 'purple',
+      theme: 'dark',
+      language: 'es',
     });
   }
 
@@ -97,6 +105,8 @@ export class SettingsRepository {
       emailUpdates: row.email_updates,
       compactMode: row.compact_mode,
       accent: row.accent as 'purple' | 'violet',
+      theme: row.theme as 'light' | 'dark',
+      language: row.language as 'es' | 'en',
       createdAt: new Date(row.created_at),
       updatedAt: new Date(row.updated_at),
     };

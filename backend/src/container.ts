@@ -30,12 +30,14 @@ export const authService = new AuthService({
   supabaseAdmin,
   userRepository,
   roleService,
+  patientService,
 });
 
 export const productivityService = new ProductivityService(
   calendarRepository,
   messagesRepository,
   settingsRepository,
+  userRepository,
 );
 
 export { roleService, aiService, patientService };

@@ -5,10 +5,13 @@ import type {
   LoginAuthInput,
   RefreshAuthInput,
   RegisterAuthInput,
+  ResendVerificationInput,
   RoleDto,
 } from '../dto/auth.dto';
+import { env } from '../config/env';
 import { HttpError } from '../utils/http-error';
 import type { RoleService } from './role.service';
+import type { PatientService } from './patient.service';
 import type { UserProfileWithRoles } from '../repositories/db.types';
 import type { UserRepository } from '../repositories/user.repository';
 
@@ -17,6 +20,7 @@ interface AuthServiceDependencies {
   supabaseAdmin: SupabaseClient;
   userRepository: UserRepository;
   roleService: RoleService;
+  patientService: PatientService;
 }
 
 export class AuthService {
@@ -24,11 +28,14 @@ export class AuthService {
 
   async register(input: RegisterAuthInput): Promise<AuthResponseDto> {
     const role = await this.dependencies.roleService.getRoleByCode(input.role);
+    const frontendUrl = env.FRONTEND_URL ?? env.CORS_ORIGIN.split(',')[0]?.trim() ?? 'http://localhost:5173';
+    const requiresMedicoVerification = input.role === 'medico' && env.REQUIRE_MEDICO_EMAIL_VERIFICATION;
 
     const { data, error } = await this.dependencies.supabaseAdmin.auth.signUp({
       email: input.email,
       password: input.password,
       options: {
+        emailRedirectTo: `${frontendUrl}/login?verified=1`,
         data: {
           full_name: input.fullName,
           role: input.role,
@@ -49,13 +56,24 @@ export class AuthService {
 
       await this.dependencies.userRepository.assignRole(profile.id, role.id);
 
+      if (input.role === 'paciente') {
+        await this.dependencies.patientService.linkAccountOnRegistration(
+          profile.id,
+          input.email,
+          input.fullName,
+        );
+      }
+
       const user = await this.getUserProfileBySupabaseUserId(data.user.id);
+      const emailConfirmationRequired =
+        requiresMedicoVerification && !data.session?.access_token && !data.user.email_confirmed_at;
 
       return {
         user,
         accessToken: data.session?.access_token ?? null,
         refreshToken: data.session?.refresh_token ?? null,
         tokenType: 'bearer',
+        emailConfirmationRequired,
       };
     } catch (registerError) {
       await this.dependencies.supabaseAdmin.auth.admin.deleteUser(data.user.id).catch(() => undefined);
@@ -81,6 +99,10 @@ export class AuthService {
         throw new HttpError(503, 'No se pudo conectar con Supabase. Revisa SUPABASE_URL y las API keys del backend.');
       }
 
+      if (message.includes('email not confirmed')) {
+        throw new HttpError(403, 'Debes confirmar tu correo antes de iniciar sesión.');
+      }
+
       throw new HttpError(401, 'Credenciales inválidas.');
     }
 
@@ -89,6 +111,7 @@ export class AuthService {
     }
 
     const user = await this.getUserProfileBySupabaseUserId(data.user.id);
+    this.assertMedicoEmailVerified(user, data.user.email_confirmed_at);
 
     return {
       user,
@@ -96,6 +119,21 @@ export class AuthService {
       refreshToken: data.session.refresh_token,
       tokenType: 'bearer',
     };
+  }
+
+  async resendVerification(input: ResendVerificationInput): Promise<void> {
+    const frontendUrl = env.FRONTEND_URL ?? env.CORS_ORIGIN.split(',')[0]?.trim() ?? 'http://localhost:5173';
+    const { error } = await this.dependencies.supabaseAuth.auth.resend({
+      type: 'signup',
+      email: input.email,
+      options: {
+        emailRedirectTo: `${frontendUrl}/login?verified=1`,
+      },
+    });
+
+    if (error) {
+      throw new HttpError(400, error.message);
+    }
   }
 
   async refresh(input: RefreshAuthInput): Promise<AuthResponseDto> {
@@ -108,6 +146,7 @@ export class AuthService {
     }
 
     const user = await this.getUserProfileBySupabaseUserId(data.user.id);
+    this.assertMedicoEmailVerified(user, data.user.email_confirmed_at);
 
     return {
       user,
@@ -129,6 +168,17 @@ export class AuthService {
 
   async getProfileBySupabaseUserId(supabaseUserId: string): Promise<AuthUserDto> {
     return this.getUserProfileBySupabaseUserId(supabaseUserId);
+  }
+
+  private assertMedicoEmailVerified(user: AuthUserDto, emailConfirmedAt: string | undefined): void {
+    if (!env.REQUIRE_MEDICO_EMAIL_VERIFICATION) {
+      return;
+    }
+
+    const isMedico = user.roles.some((role) => role.code === 'medico');
+    if (isMedico && !emailConfirmedAt) {
+      throw new HttpError(403, 'Debes confirmar tu correo antes de iniciar sesión.');
+    }
   }
 
   private async getUserProfileBySupabaseUserId(supabaseUserId: string): Promise<AuthUserDto> {

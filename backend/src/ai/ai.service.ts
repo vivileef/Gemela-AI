@@ -20,6 +20,20 @@ export class AiService {
 
   async analyzeAndStore(context: AnalyzeContext): Promise<AiReportDto> {
     const patient = await this.resolvePatient(context);
+    const patientId = patient.id!;
+
+    const existingReport = await this.aiReportRepository.findByPatientAndUser(
+      context.userProfileId,
+      patientId,
+    );
+
+    if (existingReport) {
+      throw new HttpError(
+        409,
+        'Ya existe un reporte IA para esta paciente. Consulta el reporte existente en Reportes.',
+      );
+    }
+
     const analysis = await this.strategy.analyze(patient);
 
     const report = await this.aiReportRepository.create({

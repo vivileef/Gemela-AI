@@ -17,9 +17,9 @@ interface AiSilhouetteFigureProps {
 }
 
 const sizeStyles = {
-  md: 'h-[min(58vh,520px)]',
-  lg: 'h-[min(68vh,660px)]',
-  xl: 'h-[min(78vh,780px)]',
+  md: 'h-[min(42vh,380px)]',
+  lg: 'h-[min(48vh,440px)]',
+  xl: 'h-[min(52vh,480px)]',
 };
 
 const riskDot: Record<BodyZoneRisk, string> = {
@@ -139,7 +139,7 @@ export function AiSilhouetteFigure({
       </div>
 
       {showLegend && (
-        <div className="mt-4 flex flex-wrap justify-center gap-3 text-xs text-slate-500">
+        <div className="mt-3 flex flex-wrap justify-center gap-3 text-xs text-[var(--text-muted)]">
           <LegendItem color="#22c55e" label="Bajo" />
           <LegendItem color="#f59e0b" label="Moderado" />
           <LegendItem color="#ef4444" label="Alto" pulse />

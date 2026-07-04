@@ -20,6 +20,21 @@ type AiReportRow = {
 export class AiReportRepository {
   constructor(private readonly supabase: SupabaseClient) {}
 
+  async findByPatientAndUser(userProfileId: string, patientId: string): Promise<AiReportRecord | null> {
+    const { data, error } = await this.supabase
+      .from('ai_reports')
+      .select('id, user_profile_id, patient_id, patient_name, provider, summary, risk_factors, recommendations, disclaimer, health_score, patient_snapshot, created_at, updated_at')
+      .eq('user_profile_id', userProfileId)
+      .eq('patient_id', patientId)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`No fue posible verificar reportes existentes: ${error.message}`);
+    }
+
+    return data ? this.mapRow(data as AiReportRow) : null;
+  }
+
   async create(input: {
     userProfileId: string;
     patientId: string;

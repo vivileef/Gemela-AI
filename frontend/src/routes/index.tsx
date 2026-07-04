@@ -8,6 +8,7 @@ import { ConsultationsPage } from '@/pages/ConsultationsPage';
 import { ReportsPage } from '@/pages/ReportsPage';
 import { CalendarPage } from '@/pages/CalendarPage';
 import { MessagesPage } from '@/pages/MessagesPage';
+import { VerifyEmailPage } from '@/pages/VerifyEmailPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { ProtectedRoute, PublicRoute, RouteRoleGuard } from '@/routes/guards';
 
@@ -19,6 +20,8 @@ export function AppRoutes() {
       <Route element={<PublicRoute />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/register/:role" element={<RegisterPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
       </Route>
 
       <Route element={<ProtectedRoute />}>

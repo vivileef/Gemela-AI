@@ -7,7 +7,8 @@
     "dev:backend": "npm run dev --prefix backend",
     "build": "npm run build --prefix frontend && npm run build --prefix backend",
     "test": "npm run test --prefix backend && npm run test --prefix frontend",
-    "db:seed": "npm run seed:demo --prefix backend"
+    "db:seed": "npm run seed:demo --prefix backend",
+    "db:migrate": "powershell -Command \"Get-ChildItem database/migrations/*.sql | Sort-Object Name | ForEach-Object { Get-Content $_.FullName -Raw | docker exec -i supabase_db_gemela-ai psql -U postgres -d postgres }\""
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

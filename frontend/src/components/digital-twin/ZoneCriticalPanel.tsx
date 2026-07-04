@@ -24,18 +24,18 @@ export function ZoneCriticalPanel({ zone, onClose }: ZoneCriticalPanelProps) {
     >
       <button
         type="button"
-        className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         aria-label="Cerrar panel"
         onClick={onClose}
       />
 
-      <div className="relative w-full max-w-md animate-in fade-in slide-in-from-bottom-4 rounded-[24px] border border-slate-200/80 bg-white p-6 shadow-[0_20px_60px_rgba(15,23,42,0.15)]">
+      <div className="relative w-full max-w-md rounded-[24px] border border-[var(--border)] bg-[var(--surface-elevated)] p-6 shadow-[var(--shadow-lg)]">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-primary-600">
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary-400">
               {isCritical ? 'Zona crítica' : 'Zona de seguimiento'}
             </p>
-            <h3 id="zone-critical-title" className="mt-1 text-lg font-semibold text-slate-900">
+            <h3 id="zone-critical-title" className="mt-1 text-lg font-semibold text-[var(--text)]">
               {zone.label}
             </h3>
           </div>
@@ -51,14 +51,14 @@ export function ZoneCriticalPanel({ zone, onClose }: ZoneCriticalPanelProps) {
           {isCritical && <Badge variant="danger">Requiere revisión</Badge>}
         </div>
 
-        <p className="mt-4 text-sm leading-relaxed text-slate-600">{zone.summary}</p>
+        <p className="mt-4 text-sm leading-relaxed text-[var(--text-muted)]">{zone.summary}</p>
 
         {zone.metrics.length > 0 && (
           <dl className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {zone.metrics.map((metric) => (
-              <div key={metric.label} className="rounded-2xl bg-slate-50 px-4 py-3">
-                <dt className="text-xs text-slate-500">{metric.label}</dt>
-                <dd className="mt-0.5 text-sm font-semibold text-slate-900">{metric.value}</dd>
+              <div key={metric.label} className="rounded-2xl bg-[var(--surface-muted)] px-4 py-3">
+                <dt className="text-xs text-[var(--text-muted)]">{metric.label}</dt>
+                <dd className="mt-0.5 text-sm font-semibold text-[var(--text)]">{metric.value}</dd>
               </div>
             ))}
           </dl>
@@ -67,14 +67,17 @@ export function ZoneCriticalPanel({ zone, onClose }: ZoneCriticalPanelProps) {
         {zone.notes.length > 0 && (
           <ul className="mt-4 space-y-2">
             {zone.notes.map((note) => (
-              <li key={note} className="rounded-2xl border border-slate-100 bg-primary-50/40 px-4 py-3 text-sm text-slate-600">
+              <li
+                key={note}
+                className="rounded-2xl border border-[var(--border)] bg-[var(--accent-soft)] px-4 py-3 text-sm text-[var(--text-muted)]"
+              >
                 {note}
               </li>
             ))}
           </ul>
         )}
 
-        <p className="mt-4 text-xs text-slate-400">
+        <p className="mt-4 text-xs text-[var(--text-muted)]">
           Datos vinculados: {zone.sourceFields.join(', ')}
         </p>
       </div>

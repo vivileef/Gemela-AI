@@ -88,6 +88,32 @@ const demoPatients = [
       },
     ],
   },
+  {
+    fullName: 'María José García',
+    contactEmail: 'maria.garcia@gemela.ai',
+    age: 29,
+    weightKg: 63,
+    heightCm: 162,
+    bloodPressure: '116/74 mmHg',
+    medicalHistorySummary: 'Seguimiento ginecológico y control de ciclo menstrual.',
+    medications: ['Ácido fólico'],
+    allergies: ['Ninguna conocida'],
+    menstrualCycle: {
+      regular: true,
+      lastPeriod: '2026-06-18',
+      cycleLength: 29,
+    },
+    pregnancies: 0,
+    observations: 'Paciente vinculada a cuenta de acceso maria.garcia@gemela.ai.',
+    history: [
+      {
+        date: '2026-06-20',
+        category: 'consulta' as const,
+        title: 'Control de bienestar',
+        notes: 'Estado general favorable. Continuar seguimiento mensual.',
+      },
+    ],
+  },
 ];
 
 async function findSupabaseUserIdByEmail(email: string): Promise<string | null> {
@@ -148,7 +174,12 @@ async function ensureDemoUser(
   console.log(`Ensured role for: ${user.email}`);
 }
 
-async function ensureDemoPatients(patientService: PatientService, medicoEmail: string, userRepository: UserRepository): Promise<void> {
+async function ensureDemoPatients(
+  patientService: PatientService,
+  patientRepository: PatientRepository,
+  medicoEmail: string,
+  userRepository: UserRepository,
+): Promise<void> {
   const medicoSupabaseId = await findSupabaseUserIdByEmail(medicoEmail);
 
   if (!medicoSupabaseId) {
@@ -164,18 +195,32 @@ async function ensureDemoPatients(patientService: PatientService, medicoEmail: s
   }
 
   const context = { userProfileId: medicoProfile.id, roles: ['medico'] };
-  const existingPatients = await patientService.listPatients(context);
-
-  if (existingPatients.length >= demoPatients.length) {
-    console.log('Demo patients already exist.');
-    return;
-  }
 
   for (const demoPatient of demoPatients) {
-    const alreadyExists = existingPatients.some((patient) => patient.fullName === demoPatient.fullName);
+    const medicoPatient = await patientRepository.findManyByOwner(medicoProfile.id).then((rows) =>
+      rows.find((patient) => patient.fullName === demoPatient.fullName),
+    );
 
-    if (alreadyExists) {
-      console.log(`Demo patient already exists: ${demoPatient.fullName}`);
+    if (medicoPatient) {
+      if (demoPatient.contactEmail && medicoPatient.contactEmail !== demoPatient.contactEmail) {
+        await patientRepository.update(medicoPatient.id, {
+          fullName: medicoPatient.fullName,
+          age: medicoPatient.age,
+          weightKg: medicoPatient.weightKg,
+          heightCm: medicoPatient.heightCm,
+          bloodPressure: medicoPatient.bloodPressure,
+          medicalHistorySummary: medicoPatient.medicalHistorySummary,
+          medications: medicoPatient.medications,
+          allergies: medicoPatient.allergies,
+          menstrualCycle: medicoPatient.menstrualCycle,
+          pregnancies: medicoPatient.pregnancies,
+          observations: medicoPatient.observations,
+          contactEmail: demoPatient.contactEmail,
+          bmi: medicoPatient.bmi,
+          riskLevel: medicoPatient.riskLevel,
+          status: medicoPatient.status,
+        });
+      }
       continue;
     }
 
@@ -188,6 +233,26 @@ async function ensureDemoPatients(patientService: PatientService, medicoEmail: s
 
     console.log(`Created demo patient: ${demoPatient.fullName}`);
   }
+
+  await linkDemoPatientAccounts(patientService, userRepository);
+}
+
+async function linkDemoPatientAccounts(
+  patientService: PatientService,
+  userRepository: UserRepository,
+): Promise<void> {
+  const pacienteProfile = await userRepository.findByEmail('maria.garcia@gemela.ai');
+
+  if (!pacienteProfile) {
+    return;
+  }
+
+  await patientService.linkAccountOnRegistration(
+    pacienteProfile.id,
+    pacienteProfile.email,
+    pacienteProfile.fullName,
+  );
+  console.log('Linked demo patient account for maria.garcia@gemela.ai.');
 }
 
 async function ensureDemoProductivity(
@@ -224,26 +289,41 @@ async function ensureDemoProductivity(
   const medicoConversations = await messagesRepository.findConversationsByOwner(medicoProfileId);
 
   if (medicoConversations.length === 0) {
-    const conv1 = await messagesRepository.seedConversation(medicoProfileId, 'Ana Torres', 'paciente', 2);
-    await messagesRepository.seedMessage(
-      conv1.id,
-      'paciente',
-      'Doctora, he notado cambios leves en el ciclo esta semana.',
-      '2026-06-29T08:15:00.000Z',
-    );
-    await messagesRepository.seedMessage(
-      conv1.id,
-      'medico',
-      'Gracias por avisar. Registra la fecha y cualquier síntoma asociado.',
-      '2026-06-29T08:30:00.000Z',
-    );
-    const conv2 = await messagesRepository.seedConversation(medicoProfileId, 'Equipo de laboratorio', 'sistema');
-    await messagesRepository.seedMessage(
-      conv2.id,
-      'sistema',
-      'Resultados de laboratorio disponibles para revisión.',
-      '2026-06-28T14:00:00.000Z',
-    );
+    const pacienteProfile = await userRepository.findByEmail('maria.garcia@gemela.ai');
+    const medicoProfile = await userRepository.findById(medicoProfileId);
+
+    if (pacienteProfile && medicoProfile) {
+      const medicoConv = await messagesRepository.createLinkedConversation({
+        ownerUserProfileId: medicoProfileId,
+        peerUserProfileId: pacienteProfile.id,
+        name: pacienteProfile.fullName,
+        participantRole: 'paciente',
+      });
+
+      await messagesRepository.createLinkedConversation({
+        ownerUserProfileId: pacienteProfile.id,
+        peerUserProfileId: medicoProfileId,
+        name: medicoProfile.fullName,
+        participantRole: 'medico',
+        threadId: medicoConv.threadId,
+      });
+
+      await messagesRepository.seedMessage(
+        medicoConv.id,
+        medicoConv.threadId,
+        'paciente',
+        'Doctora, he notado cambios leves en el ciclo esta semana.',
+        '2026-06-29T08:15:00.000Z',
+      );
+      await messagesRepository.seedMessage(
+        medicoConv.id,
+        medicoConv.threadId,
+        'medico',
+        'Gracias por avisar. Registra la fecha y cualquier síntoma asociado.',
+        '2026-06-29T08:30:00.000Z',
+      );
+    }
+
     console.log('Created demo conversations for medico.');
   }
 
@@ -278,13 +358,33 @@ async function ensureDemoProductivity(
       const pacienteConversations = await messagesRepository.findConversationsByOwner(pacienteProfile.id);
 
       if (pacienteConversations.length === 0) {
-        const conv = await messagesRepository.seedConversation(pacienteProfile.id, 'Dra. Ana Torres', 'medico');
-        await messagesRepository.seedMessage(
-          conv.id,
-          'medico',
-          'Hola, recuerda registrar cualquier cambio en tu ciclo o síntomas nuevos.',
-          '2026-06-29T08:30:00.000Z',
-        );
+        const medicoProfile = await userRepository.findById(medicoProfileId);
+
+        if (medicoProfile) {
+          const pacienteConv = await messagesRepository.createLinkedConversation({
+            ownerUserProfileId: pacienteProfile.id,
+            peerUserProfileId: medicoProfileId,
+            name: medicoProfile.fullName,
+            participantRole: 'medico',
+          });
+
+          await messagesRepository.createLinkedConversation({
+            ownerUserProfileId: medicoProfileId,
+            peerUserProfileId: pacienteProfile.id,
+            name: pacienteProfile.fullName,
+            participantRole: 'paciente',
+            threadId: pacienteConv.threadId,
+          });
+
+          await messagesRepository.seedMessage(
+            pacienteConv.id,
+            pacienteConv.threadId,
+            'medico',
+            'Hola, recuerda registrar cualquier cambio en tu ciclo o síntomas nuevos.',
+            '2026-06-29T08:30:00.000Z',
+          );
+        }
+
         console.log('Created demo conversations for paciente.');
       }
     }
@@ -307,7 +407,7 @@ async function main(): Promise<void> {
     await ensureDemoUser(user, roleService, userRepository);
   }
 
-  await ensureDemoPatients(patientService, 'ana.torres@gemela.ai', userRepository);
+  await ensureDemoPatients(patientService, patientRepository, 'ana.torres@gemela.ai', userRepository);
 
   const medicoSupabaseId = await findSupabaseUserIdByEmail('ana.torres@gemela.ai');
   const medicoProfile = medicoSupabaseId

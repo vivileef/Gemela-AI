@@ -86,6 +86,34 @@ export class UserRepository {
     };
   }
 
+  async findById(userProfileId: string): Promise<UserProfileRecord | null> {
+    const { data, error } = await this.supabase
+      .from('user_profiles')
+      .select('id, supabase_user_id, email, full_name, is_active, created_at, updated_at')
+      .eq('id', userProfileId)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`No fue posible buscar el perfil: ${error.message}`);
+    }
+
+    return data ? this.mapProfileRow(data as UserProfileRow) : null;
+  }
+
+  async findByEmail(email: string): Promise<UserProfileRecord | null> {
+    const { data, error } = await this.supabase
+      .from('user_profiles')
+      .select('id, supabase_user_id, email, full_name, is_active, created_at, updated_at')
+      .ilike('email', email)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`No fue posible buscar el perfil por email: ${error.message}`);
+    }
+
+    return data ? this.mapProfileRow(data as UserProfileRow) : null;
+  }
+
   async assignRole(userProfileId: string, roleId: string) {
     const { data, error } = await this.supabase
       .from('user_roles')

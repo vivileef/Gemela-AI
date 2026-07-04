@@ -25,6 +25,7 @@ interface PatientInput {
   };
   pregnancies: number;
   observations: string;
+  contactEmail?: string;
 }
 
 interface HistoryInput {

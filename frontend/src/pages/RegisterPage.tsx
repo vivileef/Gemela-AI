@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff } from 'lucide-react';
-import { useState } from 'react';
+import { Eye, EyeOff, Stethoscope, UserRound } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -18,20 +18,46 @@ const registerSchema = z.object({
 });
 
 type RegisterForm = z.infer<typeof registerSchema>;
+type PublicRole = Exclude<UserRole, 'admin'>;
 
-const roleOptions: Array<{ value: Exclude<UserRole, 'admin'>; label: string }> = [
-  { value: 'medico', label: 'Médico' },
-  { value: 'paciente', label: 'Paciente' },
-];
+const roleConfig: Record<
+  PublicRole,
+  { label: string; title: string; description: string; placeholder: string; icon: typeof Stethoscope }
+> = {
+  medico: {
+    label: 'Médico',
+    title: 'Registro para médicos',
+    description: 'Crea tu cuenta profesional para gestionar pacientes y gemelas digitales.',
+    placeholder: 'Dra. Ana Torres',
+    icon: Stethoscope,
+  },
+  paciente: {
+    label: 'Paciente',
+    title: 'Registro para pacientes',
+    description: 'Accede a tu gemela digital, historial y seguimiento personalizado.',
+    placeholder: 'María José García',
+    icon: UserRound,
+  },
+};
+
+function parseRole(value: string | undefined): PublicRole | null {
+  if (value === 'medico' || value === 'paciente') {
+    return value;
+  }
+  return null;
+}
 
 export function RegisterPage() {
   const navigate = useNavigate();
+  const { role: roleParam } = useParams<{ role?: string }>();
+  const selectedRole = parseRole(roleParam);
   const { register: registerUser, isLoading, error, clearError } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
@@ -39,36 +65,94 @@ export function RegisterPage() {
       fullName: '',
       email: '',
       password: '',
-      role: 'medico',
+      role: selectedRole ?? 'medico',
     },
   });
+
+  useEffect(() => {
+    if (selectedRole) {
+      setValue('role', selectedRole);
+    }
+  }, [selectedRole, setValue]);
 
   const onSubmit = async (data: RegisterForm) => {
     clearError();
     try {
-      await registerUser(data);
+      const response = await registerUser({ ...data, role: selectedRole ?? data.role });
+      if (response.emailConfirmationRequired) {
+        navigate(`/verify-email?email=${encodeURIComponent(data.email)}`);
+        return;
+      }
       navigate('/dashboard');
     } catch {
       // Error handled in store
     }
   };
 
+  if (!selectedRole) {
+    return (
+      <AuthLayout>
+        <div className="mb-8 lg:hidden">
+          <p className="text-2xl font-bold text-primary-600">GemelaAI</p>
+          <p className="text-sm text-[var(--text-muted)]">Gemelas Digitales</p>
+        </div>
+
+        <h1 className="text-2xl font-bold text-[var(--text)]">Crear cuenta</h1>
+        <p className="mt-1 text-sm text-[var(--text-muted)]">
+          Elige el tipo de registro que corresponde a tu perfil
+        </p>
+
+        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {(Object.keys(roleConfig) as PublicRole[]).map((role) => {
+            const config = roleConfig[role];
+            const Icon = config.icon;
+
+            return (
+              <Link
+                key={role}
+                to={`/register/${role}`}
+                className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-5 transition-colors hover:border-primary-500/40 hover:bg-[var(--accent-soft)]"
+              >
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-500/15 text-primary-400">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <p className="mt-4 font-semibold text-[var(--text)]">{config.label}</p>
+                <p className="mt-1 text-sm text-[var(--text-muted)]">{config.description}</p>
+              </Link>
+            );
+          })}
+        </div>
+
+        <p className="mt-6 text-center text-sm text-[var(--text-muted)]">
+          ¿Ya tienes cuenta?{' '}
+          <Link to="/login" className="font-medium text-primary-500 hover:text-primary-400">
+            Inicia sesión
+          </Link>
+        </p>
+      </AuthLayout>
+    );
+  }
+
+  const config = roleConfig[selectedRole];
+
   return (
     <AuthLayout>
       <div className="mb-8 lg:hidden">
-        <p className="text-2xl font-bold text-primary-700">GemelaAI</p>
-        <p className="text-sm text-slate-500">Gemelas Digitales</p>
+        <p className="text-2xl font-bold text-primary-600">GemelaAI</p>
+        <p className="text-sm text-[var(--text-muted)]">Gemelas Digitales</p>
       </div>
 
-      <h1 className="text-2xl font-bold text-slate-900">Crear cuenta</h1>
-      <p className="mt-1 text-sm text-slate-500">
-        Regístrate para acceder al panel de gemelas digitales
-      </p>
+      <Link to="/register" className="text-sm font-medium text-primary-500 hover:text-primary-400">
+        ← Elegir otro tipo de registro
+      </Link>
+
+      <h1 className="mt-4 text-2xl font-bold text-[var(--text)]">{config.title}</h1>
+      <p className="mt-1 text-sm text-[var(--text-muted)]">{config.description}</p>
 
       <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5">
         <Input
           label="Nombre completo"
-          placeholder="Dra. Ana Torres"
+          placeholder={config.placeholder}
           error={errors.fullName?.message}
           {...register('fullName')}
         />
@@ -92,45 +176,25 @@ export function RegisterPage() {
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3 top-[34px] text-slate-400 hover:text-slate-600"
+            className="absolute right-3 top-[34px] text-[var(--text-muted)] hover:text-[var(--text)]"
             aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
 
-        <div>
-          <label htmlFor="role" className="mb-1.5 block text-sm font-medium text-slate-700">
-            Rol
-          </label>
-          <select
-            id="role"
-            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none ring-primary-500 focus:ring-2"
-            {...register('role')}
-          >
-            {roleOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          {errors.role?.message && (
-            <p className="mt-1 text-sm text-red-600">{errors.role.message}</p>
-          )}
-        </div>
-
         {error && (
-          <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">{error}</div>
+          <div className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-400">{error}</div>
         )}
 
         <Button type="submit" className="w-full" size="lg" isLoading={isLoading}>
-          Crear cuenta
+          Crear cuenta como {config.label.toLowerCase()}
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-slate-500">
+      <p className="mt-6 text-center text-sm text-[var(--text-muted)]">
         ¿Ya tienes cuenta?{' '}
-        <Link to="/login" className="font-medium text-primary-600 hover:text-primary-700">
+        <Link to="/login" className="font-medium text-primary-500 hover:text-primary-400">
           Inicia sesión
         </Link>
       </p>

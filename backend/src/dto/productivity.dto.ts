@@ -3,6 +3,8 @@ import { z } from 'zod';
 export const eventStatusSchema = z.enum(['programada', 'realizada', 'pendiente']);
 export const conversationRoleSchema = z.enum(['medico', 'paciente', 'sistema']);
 export const accentSchema = z.enum(['purple', 'violet']);
+export const themeSchema = z.enum(['light', 'dark']);
+export const languageSchema = z.enum(['es', 'en']);
 
 export const createCalendarEventSchema = z.object({
   patientId: z.string().uuid().optional(),
@@ -27,6 +29,8 @@ export const updateSettingsSchema = z.object({
   emailUpdates: z.boolean(),
   compactMode: z.boolean(),
   accent: accentSchema,
+  theme: themeSchema,
+  language: languageSchema,
 });
 
 export type CreateCalendarEventInput = z.infer<typeof createCalendarEventSchema>;
@@ -52,6 +56,8 @@ export interface ConversationDto {
   name: string;
   role: z.infer<typeof conversationRoleSchema>;
   unread: number;
+  threadId: string;
+  peerUserProfileId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -72,4 +78,6 @@ export interface UserSettingsDto {
   emailUpdates: boolean;
   compactMode: boolean;
   accent: z.infer<typeof accentSchema>;
+  theme: z.infer<typeof themeSchema>;
+  language: z.infer<typeof languageSchema>;
 }

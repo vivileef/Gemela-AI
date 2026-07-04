@@ -72,6 +72,15 @@ function mapMessage(message: ChatMessageDto): ChatMessage {
   };
 }
 
+function normalizeSettings(settings: UserSettings): UserSettings {
+  return {
+    ...settings,
+    theme: settings.theme ?? 'dark',
+    language: settings.language ?? 'es',
+    accent: settings.accent ?? 'purple',
+  };
+}
+
 export class ProductivityService {
   async listEvents(): Promise<CalendarEvent[]> {
     const token = getAuthToken();
@@ -191,7 +200,7 @@ export class ProductivityService {
     }
 
     try {
-      return await apiFetch<UserSettings>('/api/settings', { token });
+      return normalizeSettings(await apiFetch<UserSettings>('/api/settings', { token }));
     } catch (error) {
       mapServiceError(error, 'No fue posible cargar la configuración.', ProductivityServiceError);
     }
@@ -205,11 +214,13 @@ export class ProductivityService {
     }
 
     try {
-      return await apiFetch<UserSettings>('/api/settings', {
-        method: 'PUT',
-        token,
-        body: settings,
-      });
+      return normalizeSettings(
+        await apiFetch<UserSettings>('/api/settings', {
+          method: 'PUT',
+          token,
+          body: normalizeSettings(settings),
+        }),
+      );
     } catch (error) {
       mapServiceError(error, 'No fue posible guardar la configuración.', ProductivityServiceError);
     }

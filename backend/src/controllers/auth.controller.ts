@@ -52,4 +52,12 @@ export class AuthController {
 
     res.status(204).send();
   });
+
+  resendVerification = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    await this.authService.resendVerification(req.body);
+
+    res.status(200).json({
+      message: 'Correo de verificación reenviado.',
+    });
+  });
 }

@@ -20,7 +20,7 @@ interface PatientTwinExplorerProps {
 export function PatientTwinExplorer({
   patient,
   summary = null,
-  size = 'xl',
+  size = 'lg',
   embedded = false,
   activeZoneId: controlledZoneId,
   onZoneSelect,
@@ -63,15 +63,15 @@ export function PatientTwinExplorer({
     <>
       <div className={embedded ? 'flex flex-col items-center' : 'flex flex-col items-center p-2'}>
         {!embedded && (
-          <div className="mb-4 text-center">
-            <p className="text-sm font-medium text-primary-700">Gemela digital</p>
-            <p className="mt-1 text-xs text-slate-500">
+          <div className="mb-3 text-center">
+            <p className="text-sm font-medium text-primary-400">Gemela digital</p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
               Toca un punto para abrir las zonas críticas ({criticalCount} alertas)
             </p>
           </div>
         )}
 
-        <div className="flex w-full min-h-[min(78vh,780px)] items-center justify-center">
+        <div className="flex w-full max-h-[min(52vh,480px)] items-center justify-center">
           <AiSilhouetteFigure
             zones={zones}
             activeZoneId={activeZoneId}
@@ -81,7 +81,7 @@ export function PatientTwinExplorer({
           />
         </div>
 
-        <p className="mt-4 text-center text-xs text-slate-500">
+        <p className="mt-2 text-center text-xs text-[var(--text-muted)]">
           {criticalCount} zona{criticalCount !== 1 ? 's' : ''} crítica{criticalCount !== 1 ? 's' : ''} · toca un punto para ver detalle
         </p>
       </div>

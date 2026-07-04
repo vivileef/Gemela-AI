@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Brain, Sparkles } from 'lucide-react';
 import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { patientsService } from '@/services/patients.service';
 import { aiService } from '@/services/ai.service';
 import type { AiReport, Patient } from '@/types';
@@ -18,7 +20,6 @@ export function ConsultationsPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
   const [reports, setReports] = useState<AiReport[]>([]);
-  const [currentReport, setCurrentReport] = useState<AiReport | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,15 +32,18 @@ export function ConsultationsPage() {
     [patients, selectedPatientId],
   );
 
+  const existingReport = useMemo(
+    () => reports.find((report) => report.patientId === selectedPatientId) ?? null,
+    [reports, selectedPatientId],
+  );
+
   async function loadData() {
     setError(null);
-
     try {
       const [nextPatients, nextReports] = await Promise.all([
         patientsService.listPatients(),
         aiService.listReports(),
       ]);
-
       setPatients(nextPatients);
       setReports(nextReports);
       if (!selectedPatientId && nextPatients[0]) {
@@ -51,15 +55,14 @@ export function ConsultationsPage() {
   }
 
   async function handleAnalyze() {
-    if (!selectedPatient) {
+    if (!selectedPatient || existingReport) {
       return;
     }
 
     setIsGenerating(true);
     setError(null);
     try {
-      const report = await aiService.analyzePatient(selectedPatient);
-      setCurrentReport(report);
+      await aiService.analyzePatient(selectedPatient);
       const nextReports = await aiService.listReports();
       setReports(nextReports);
     } catch (analyzeError) {
@@ -69,186 +72,118 @@ export function ConsultationsPage() {
     }
   }
 
+  const activeReport = existingReport;
+
   return (
     <AppLayout title="Consultas IA">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-500">Pacientes</p>
-              <p className="mt-1 text-2xl font-semibold text-slate-900">{patients.length}</p>
-            </div>
-            <Brain className="h-5 w-5 text-primary-600" />
-          </div>
-        </Card>
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-500">Consultas</p>
-              <p className="mt-1 text-2xl font-semibold text-slate-900">{reports.length}</p>
-            </div>
-            <Sparkles className="h-5 w-5 text-emerald-600" />
-          </div>
-        </Card>
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-500">Promedio score</p>
-              <p className="mt-1 text-2xl font-semibold text-slate-900">
-                {reports.length ? Math.round(reports.reduce((sum, report) => sum + report.healthScore, 0) / reports.length) : 0}
-              </p>
-            </div>
-            <Sparkles className="h-5 w-5 text-blue-600" />
-          </div>
-        </Card>
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-500">Último estado</p>
-              <p className="mt-1 text-2xl font-semibold text-slate-900">
-                {currentReport ? currentReport.patientName : 'N/D'}
-              </p>
-            </div>
-            <Sparkles className="h-5 w-5 text-fuchsia-600" />
-          </div>
-        </Card>
-      </div>
+      <PageErrorBanner error={error} onRetry={() => void loadData()} />
 
-      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
-        <Card padding="lg" className="h-fit">
-          <CardHeader title="Seleccionar paciente" subtitle="Genera una consulta informativa y preventiva." />
-
-          <div className="space-y-3">
-            {patients.map((patient) => (
-              <button
-                key={patient.id}
-                type="button"
-                onClick={() => setSelectedPatientId(patient.id)}
-                className={`w-full rounded-2xl border px-4 py-3 text-left transition-colors ${
-                  selectedPatientId === patient.id
-                    ? 'border-primary-200 bg-primary-50/70'
-                    : 'border-slate-100 bg-white hover:bg-slate-50'
-                }`}
-              >
-                <p className="font-medium text-slate-900">{patient.fullName}</p>
-                <p className="mt-0.5 text-sm text-slate-500">
-                  {patient.age} años · IMC {patient.bmi.toFixed(1)}
-                </p>
-              </button>
-            ))}
+      <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <Card padding="sm" className="flex flex-col overflow-hidden">
+          <CardHeader title="Pacientes" className="mb-2" />
+          <div className="flex-1 space-y-2 overflow-y-auto pr-1">
+            {patients.map((patient) => {
+              const hasReport = reports.some((report) => report.patientId === patient.id);
+              return (
+                <button
+                  key={patient.id}
+                  type="button"
+                  onClick={() => setSelectedPatientId(patient.id)}
+                  className={`w-full rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                    selectedPatientId === patient.id
+                      ? 'border-primary-500/50 bg-primary-500/10'
+                      : 'border-[var(--border)] hover:bg-[var(--surface-muted)]'
+                  }`}
+                >
+                  <p className="text-sm font-medium text-[var(--text)]">{patient.fullName}</p>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {patient.age} años · IMC {patient.bmi.toFixed(1)}
+                    {hasReport ? ' · Reporte listo' : ''}
+                  </p>
+                </button>
+              );
+            })}
           </div>
         </Card>
 
-        <div className="space-y-6">
-          <Card padding="lg">
-            <CardHeader
-              title="Generar consulta IA"
-              subtitle="La IA devuelve un resumen, factores de riesgo y recomendaciones preventivas."
-            />
+        <Card padding="lg" className="flex flex-col overflow-hidden">
+          {selectedPatient ? (
+            <>
+              <CardHeader
+                title={selectedPatient.fullName}
+                action={
+                  activeReport ? (
+                    <Badge variant={scoreVariant(activeReport.healthScore)}>
+                      {activeReport.healthScore}/100
+                    </Badge>
+                  ) : undefined
+                }
+              />
 
-            {selectedPatient ? (
-              <div className="space-y-4">
-                {error && (
-                  <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">{error}</div>
-                )}
-
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                  <div className="rounded-2xl bg-slate-50 p-4">
-                    <p className="text-xs uppercase tracking-wide text-slate-500">Paciente</p>
-                    <p className="mt-1 font-semibold text-slate-900">{selectedPatient.fullName}</p>
-                  </div>
-                  <div className="rounded-2xl bg-slate-50 p-4">
-                    <p className="text-xs uppercase tracking-wide text-slate-500">Presión arterial</p>
-                    <p className="mt-1 font-semibold text-slate-900">{selectedPatient.bloodPressure}</p>
-                  </div>
-                  <div className="rounded-2xl bg-slate-50 p-4">
-                    <p className="text-xs uppercase tracking-wide text-slate-500">Ciclo</p>
-                    <p className="mt-1 font-semibold text-slate-900">
-                      {selectedPatient.menstrualCycle.regular ? 'Regular' : 'Irregular'}
-                    </p>
-                  </div>
+              <div className="mb-4 grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="rounded-xl border border-[var(--border)] p-2">
+                  <p className="text-[var(--text-muted)]">Presión</p>
+                  <p className="mt-1 font-medium text-[var(--text)]">{selectedPatient.bloodPressure}</p>
                 </div>
-
-                <Button onClick={handleAnalyze} isLoading={isGenerating}>
-                  Generar análisis preventivo
-                </Button>
+                <div className="rounded-xl border border-[var(--border)] p-2">
+                  <p className="text-[var(--text-muted)]">Ciclo</p>
+                  <p className="mt-1 font-medium text-[var(--text)]">
+                    {selectedPatient.menstrualCycle.regular ? 'Regular' : 'Irregular'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[var(--border)] p-2">
+                  <p className="text-[var(--text-muted)]">IMC</p>
+                  <p className="mt-1 font-medium text-[var(--text)]">{selectedPatient.bmi.toFixed(1)}</p>
+                </div>
               </div>
-            ) : (
-              <p className="text-sm text-slate-500">Selecciona una paciente para generar una consulta.</p>
-            )}
-          </Card>
 
-          {currentReport && (
-            <Card padding="lg">
-              <CardHeader title="Última consulta generada" subtitle="Resultado listo para revisión." />
-
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-                <div className="rounded-3xl bg-gradient-to-br from-primary-600 via-primary-500 to-fuchsia-500 p-5 text-white">
-                  <p className="text-sm text-primary-100">Score preventivo</p>
-                  <p className="mt-2 text-3xl font-semibold">{currentReport.healthScore}/100</p>
-                  <Badge variant="neutral" className="mt-4 bg-white/15 text-white ring-white/25">
-                    {currentReport.provider.toUpperCase()}
-                  </Badge>
+              {!activeReport ? (
+                <Button onClick={() => void handleAnalyze()} isLoading={isGenerating} className="w-fit">
+                  <Sparkles className="h-4 w-4" />
+                  Generar análisis
+                </Button>
+              ) : (
+                <div className="mb-4 flex flex-wrap gap-2">
+                  <p className="text-sm text-[var(--text-muted)]">Ya existe un reporte para esta paciente.</p>
+                  <Link to="/reports" className="text-sm font-medium text-primary-400 hover:text-primary-300">
+                    Ver en Reportes
+                  </Link>
                 </div>
+              )}
 
-                <div className="space-y-4">
-                  <p className="text-sm text-slate-600">{currentReport.summary}</p>
-
+              {activeReport && (
+                <div className="mt-2 flex-1 overflow-y-auto space-y-3 pr-1">
+                  <p className="text-sm text-[var(--text-muted)]">{activeReport.summary}</p>
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">Factores de riesgo</p>
-                    <div className="mt-3 space-y-2">
-                      {currentReport.riskFactors.map((risk) => (
-                        <div key={risk} className="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                    <p className="mb-2 text-sm font-medium text-[var(--text)]">Factores de riesgo</p>
+                    <div className="space-y-1.5">
+                      {activeReport.riskFactors.map((risk) => (
+                        <div key={risk} className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm text-[var(--text-muted)]">
                           {risk}
                         </div>
                       ))}
                     </div>
                   </div>
-
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">Recomendaciones</p>
-                    <div className="mt-3 space-y-2">
-                      {currentReport.recommendations.map((recommendation) => (
-                        <div key={recommendation} className="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                          {recommendation}
+                    <p className="mb-2 text-sm font-medium text-[var(--text)]">Recomendaciones</p>
+                    <div className="space-y-1.5">
+                      {activeReport.recommendations.map((item) => (
+                        <div key={item} className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm text-[var(--text-muted)]">
+                          {item}
                         </div>
                       ))}
                     </div>
                   </div>
-
-                  <p className="rounded-2xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                    {currentReport.disclaimer}
-                  </p>
                 </div>
-              </div>
-            </Card>
-          )}
-
-          <Card padding="lg">
-            <CardHeader title="Historial de consultas" subtitle="Últimos análisis informativos generados." />
-
-            <div className="space-y-3">
-              {reports.map((report) => (
-                <button
-                  key={report.id}
-                  type="button"
-                  onClick={() => setCurrentReport(report)}
-                  className="w-full rounded-2xl border border-slate-100 bg-white px-4 py-3 text-left hover:bg-slate-50"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-medium text-slate-900">{report.patientName}</p>
-                    <Badge variant={scoreVariant(report.healthScore)}>{report.healthScore}/100</Badge>
-                  </div>
-                  <p className="mt-1 text-sm text-slate-500">{report.summary}</p>
-                </button>
-              ))}
-
-              {!reports.length && (
-                <p className="text-sm text-slate-500">Aún no se han generado consultas IA.</p>
               )}
+            </>
+          ) : (
+            <div className="flex flex-1 items-center justify-center text-sm text-[var(--text-muted)]">
+              <Brain className="mr-2 h-4 w-4" />
+              Selecciona una paciente
             </div>
-          </Card>
-        </div>
+          )}
+        </Card>
       </div>
     </AppLayout>
   );

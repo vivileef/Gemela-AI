@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 interface ConversationRow {
@@ -6,6 +7,8 @@ interface ConversationRow {
   name: string;
   participant_role: string;
   unread_count: number;
+  thread_id: string | null;
+  peer_user_profile_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -13,6 +16,7 @@ interface ConversationRow {
 interface ChatMessageRow {
   id: string;
   conversation_id: string;
+  thread_id: string | null;
   sender: string;
   content: string;
   created_at: string;
@@ -24,6 +28,8 @@ export interface ConversationRecord {
   name: string;
   participantRole: string;
   unreadCount: number;
+  threadId: string;
+  peerUserProfileId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -31,6 +37,7 @@ export interface ConversationRecord {
 export interface ChatMessageRecord {
   id: string;
   conversationId: string;
+  threadId: string;
   sender: string;
   content: string;
   createdAt: Date;
@@ -68,11 +75,29 @@ export class MessagesRepository {
     return data ? this.mapConversationRow(data as ConversationRow) : null;
   }
 
-  async findMessagesByConversation(conversationId: string): Promise<ChatMessageRecord[]> {
+  async findConversationByThreadAndOwner(
+    threadId: string,
+    ownerUserProfileId: string,
+  ): Promise<ConversationRecord | null> {
+    const { data, error } = await this.supabase
+      .from('conversations')
+      .select('*')
+      .eq('thread_id', threadId)
+      .eq('owner_user_profile_id', ownerUserProfileId)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`No fue posible cargar la conversación del hilo: ${error.message}`);
+    }
+
+    return data ? this.mapConversationRow(data as ConversationRow) : null;
+  }
+
+  async findMessagesByThread(threadId: string): Promise<ChatMessageRecord[]> {
     const { data, error } = await this.supabase
       .from('chat_messages')
       .select('*')
-      .eq('conversation_id', conversationId)
+      .eq('thread_id', threadId)
       .order('created_at', { ascending: true });
 
     if (error) {
@@ -84,6 +109,7 @@ export class MessagesRepository {
 
   async createMessage(
     conversationId: string,
+    threadId: string,
     sender: string,
     content: string,
   ): Promise<ChatMessageRecord> {
@@ -91,6 +117,7 @@ export class MessagesRepository {
       .from('chat_messages')
       .insert({
         conversation_id: conversationId,
+        thread_id: threadId,
         sender,
         content,
       })
@@ -104,44 +131,54 @@ export class MessagesRepository {
     return this.mapMessageRow(data as ChatMessageRow);
   }
 
-  async incrementUnread(conversationId: string): Promise<void> {
-    const { data, error: fetchError } = await this.supabase
+  async incrementUnreadForPeer(threadId: string, peerUserProfileId: string): Promise<void> {
+    const { data, error } = await this.supabase
       .from('conversations')
-      .select('unread_count')
-      .eq('id', conversationId)
-      .single();
+      .select('id, unread_count')
+      .eq('thread_id', threadId)
+      .eq('owner_user_profile_id', peerUserProfileId)
+      .maybeSingle();
 
-    if (fetchError || !data) {
+    if (error || !data) {
       return;
     }
 
     await this.supabase
       .from('conversations')
-      .update({ unread_count: (data.unread_count as number) + 1 })
-      .eq('id', conversationId);
+      .update({ unread_count: (data.unread_count as number) + 1, updated_at: new Date().toISOString() })
+      .eq('id', data.id);
   }
 
   async resetUnread(conversationId: string): Promise<void> {
     await this.supabase.from('conversations').update({ unread_count: 0 }).eq('id', conversationId);
   }
 
-  async touchConversation(conversationId: string): Promise<void> {
-    await this.supabase.from('conversations').update({ updated_at: new Date().toISOString() }).eq('id', conversationId);
+  async touchConversationsByThread(threadId: string): Promise<void> {
+    await this.supabase
+      .from('conversations')
+      .update({ updated_at: new Date().toISOString() })
+      .eq('thread_id', threadId);
   }
 
-  async seedConversation(
-    ownerUserProfileId: string,
-    name: string,
-    participantRole: string,
-    unreadCount = 0,
-  ): Promise<ConversationRecord> {
+  async createLinkedConversation(input: {
+    ownerUserProfileId: string;
+    peerUserProfileId: string;
+    name: string;
+    participantRole: string;
+    threadId?: string;
+    unreadCount?: number;
+  }): Promise<ConversationRecord> {
+    const threadId = input.threadId ?? randomUUID();
+
     const { data, error } = await this.supabase
       .from('conversations')
       .insert({
-        owner_user_profile_id: ownerUserProfileId,
-        name,
-        participant_role: participantRole,
-        unread_count: unreadCount,
+        owner_user_profile_id: input.ownerUserProfileId,
+        peer_user_profile_id: input.peerUserProfileId,
+        name: input.name,
+        participant_role: input.participantRole,
+        thread_id: threadId,
+        unread_count: input.unreadCount ?? 0,
       })
       .select('*')
       .single();
@@ -153,9 +190,16 @@ export class MessagesRepository {
     return this.mapConversationRow(data as ConversationRow);
   }
 
-  async seedMessage(conversationId: string, sender: string, content: string, createdAt?: string): Promise<void> {
+  async seedMessage(
+    conversationId: string,
+    threadId: string,
+    sender: string,
+    content: string,
+    createdAt?: string,
+  ): Promise<void> {
     await this.supabase.from('chat_messages').insert({
       conversation_id: conversationId,
+      thread_id: threadId,
       sender,
       content,
       ...(createdAt ? { created_at: createdAt } : {}),
@@ -169,6 +213,8 @@ export class MessagesRepository {
       name: row.name,
       participantRole: row.participant_role,
       unreadCount: row.unread_count,
+      threadId: row.thread_id ?? row.id,
+      peerUserProfileId: row.peer_user_profile_id,
       createdAt: new Date(row.created_at),
       updatedAt: new Date(row.updated_at),
     };
@@ -178,6 +224,7 @@ export class MessagesRepository {
     return {
       id: row.id,
       conversationId: row.conversation_id,
+      threadId: row.thread_id ?? row.conversation_id,
       sender: row.sender,
       content: row.content,
       createdAt: new Date(row.created_at),

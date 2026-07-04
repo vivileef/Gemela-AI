@@ -17,7 +17,7 @@ export function Card({ children, className, padding = 'md' }: CardProps) {
   return (
     <div
       className={cn(
-        'rounded-[24px] border border-slate-200/80 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.04)]',
+        'rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm',
         paddingStyles[padding],
         className,
       )}
@@ -36,12 +36,10 @@ interface CardHeaderProps {
 
 export function CardHeader({ title, subtitle, action, className }: CardHeaderProps) {
   return (
-    <div className={cn('mb-4 flex items-start justify-between', className)}>
+    <div className={cn('mb-4 flex items-start justify-between gap-3', className)}>
       <div>
-        <h3 className="text-base font-semibold text-slate-900">{title}</h3>
-        {subtitle && (
-          <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>
-        )}
+        <h3 className="text-base font-semibold text-[var(--text)]">{title}</h3>
+        {subtitle && <p className="mt-0.5 text-sm text-[var(--text-muted)]">{subtitle}</p>}
       </div>
       {action}
     </div>

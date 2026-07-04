@@ -10,6 +10,7 @@ import type {
 import type { CalendarRepository } from '../repositories/calendar.repository';
 import type { MessagesRepository } from '../repositories/messages.repository';
 import type { SettingsRepository } from '../repositories/settings.repository';
+import type { UserRepository } from '../repositories/user.repository';
 import { HttpError } from '../utils/http-error';
 
 interface ProductivityContext {
@@ -32,6 +33,7 @@ export class ProductivityService {
     private readonly calendarRepository: CalendarRepository,
     private readonly messagesRepository: MessagesRepository,
     private readonly settingsRepository: SettingsRepository,
+    private readonly userRepository: UserRepository,
   ) {}
 
   async listCalendarEvents(context: ProductivityContext): Promise<CalendarEventDto[]> {
@@ -74,8 +76,8 @@ export class ProductivityService {
 
     await this.messagesRepository.resetUnread(conversationId);
 
-    const messages = await this.messagesRepository.findMessagesByConversation(conversationId);
-    return messages.map((message) => this.mapMessage(message));
+    const messages = await this.messagesRepository.findMessagesByThread(conversation.threadId);
+    return messages.map((message) => this.mapMessage(message, conversationId));
   }
 
   async sendMessage(
@@ -93,14 +95,23 @@ export class ProductivityService {
     }
 
     const sender = context.roles.includes('paciente') ? 'paciente' : 'medico';
-    const message = await this.messagesRepository.createMessage(conversationId, sender, input.content);
-    await this.messagesRepository.touchConversation(conversationId);
+    const message = await this.messagesRepository.createMessage(
+      conversationId,
+      conversation.threadId,
+      sender,
+      input.content,
+    );
 
-    if (sender !== conversation.participantRole) {
-      await this.messagesRepository.incrementUnread(conversationId);
+    await this.messagesRepository.touchConversationsByThread(conversation.threadId);
+
+    if (conversation.peerUserProfileId) {
+      await this.messagesRepository.incrementUnreadForPeer(
+        conversation.threadId,
+        conversation.peerUserProfileId,
+      );
     }
 
-    return this.mapMessage(message);
+    return this.mapMessage(message, conversationId);
   }
 
   async getSettings(context: ProductivityContext): Promise<UserSettingsDto> {
@@ -126,15 +137,28 @@ export class ProductivityService {
 
   private async seedDefaultConversations(context: ProductivityContext): Promise<void> {
     const isPaciente = context.roles.includes('paciente') && !context.roles.includes('medico');
+    const medicoProfile = await this.userRepository.findByEmail('ana.torres@gemela.ai');
+    const pacienteProfile = await this.userRepository.findByEmail('maria.garcia@gemela.ai');
 
-    if (isPaciente) {
-      const conv = await this.messagesRepository.seedConversation(
-        context.userProfileId,
-        'Dra. Ana Torres',
-        'medico',
-      );
+    if (isPaciente && medicoProfile) {
+      const medicoConv = await this.messagesRepository.createLinkedConversation({
+        ownerUserProfileId: context.userProfileId,
+        peerUserProfileId: medicoProfile.id,
+        name: medicoProfile.fullName,
+        participantRole: 'medico',
+      });
+
+      await this.messagesRepository.createLinkedConversation({
+        ownerUserProfileId: medicoProfile.id,
+        peerUserProfileId: context.userProfileId,
+        name: context.fullName,
+        participantRole: 'paciente',
+        threadId: medicoConv.threadId,
+      });
+
       await this.messagesRepository.seedMessage(
-        conv.id,
+        medicoConv.id,
+        medicoConv.threadId,
         'medico',
         'Hola, recuerda registrar cualquier cambio en tu ciclo o síntomas nuevos.',
         '2026-06-29T08:30:00.000Z',
@@ -142,36 +166,38 @@ export class ProductivityService {
       return;
     }
 
-    const conv1 = await this.messagesRepository.seedConversation(
-      context.userProfileId,
-      'María José García',
-      'paciente',
-      2,
-    );
-    await this.messagesRepository.seedMessage(
-      conv1.id,
-      'paciente',
-      'Doctora, he notado cambios leves en el ciclo esta semana.',
-      '2026-06-29T08:15:00.000Z',
-    );
-    await this.messagesRepository.seedMessage(
-      conv1.id,
-      'medico',
-      'Gracias por avisar. Registra la fecha y cualquier síntoma asociado.',
-      '2026-06-29T08:30:00.000Z',
-    );
+    if (pacienteProfile) {
+      const medicoConv = await this.messagesRepository.createLinkedConversation({
+        ownerUserProfileId: context.userProfileId,
+        peerUserProfileId: pacienteProfile.id,
+        name: pacienteProfile.fullName,
+        participantRole: 'paciente',
+        unreadCount: 0,
+      });
 
-    const conv2 = await this.messagesRepository.seedConversation(
-      context.userProfileId,
-      'Equipo de laboratorio',
-      'sistema',
-    );
-    await this.messagesRepository.seedMessage(
-      conv2.id,
-      'sistema',
-      'Resultados de laboratorio disponibles para revisión.',
-      '2026-06-28T14:00:00.000Z',
-    );
+      await this.messagesRepository.createLinkedConversation({
+        ownerUserProfileId: pacienteProfile.id,
+        peerUserProfileId: context.userProfileId,
+        name: context.fullName,
+        participantRole: 'medico',
+        threadId: medicoConv.threadId,
+      });
+
+      await this.messagesRepository.seedMessage(
+        medicoConv.id,
+        medicoConv.threadId,
+        'paciente',
+        'Doctora, he notado cambios leves en el ciclo esta semana.',
+        '2026-06-29T08:15:00.000Z',
+      );
+      await this.messagesRepository.seedMessage(
+        medicoConv.id,
+        medicoConv.threadId,
+        'medico',
+        'Gracias por avisar. Registra la fecha y cualquier síntoma asociado.',
+        '2026-06-29T08:30:00.000Z',
+      );
+    }
   }
 
   private mapCalendarEvent(event: {
@@ -207,6 +233,8 @@ export class ProductivityService {
     name: string;
     participantRole: string;
     unreadCount: number;
+    threadId: string;
+    peerUserProfileId: string | null;
     createdAt: Date;
     updatedAt: Date;
   }): ConversationDto {
@@ -215,21 +243,26 @@ export class ProductivityService {
       name: conversation.name,
       role: conversation.participantRole as ConversationDto['role'],
       unread: conversation.unreadCount,
+      threadId: conversation.threadId,
+      peerUserProfileId: conversation.peerUserProfileId,
       createdAt: conversation.createdAt.toISOString(),
       updatedAt: conversation.updatedAt.toISOString(),
     };
   }
 
-  private mapMessage(message: {
-    id: string;
-    conversationId: string;
-    sender: string;
-    content: string;
-    createdAt: Date;
-  }): ChatMessageDto {
+  private mapMessage(
+    message: {
+      id: string;
+      conversationId: string;
+      sender: string;
+      content: string;
+      createdAt: Date;
+    },
+    conversationId: string,
+  ): ChatMessageDto {
     return {
       id: message.id,
-      conversationId: message.conversationId,
+      conversationId,
       sender: message.sender as ChatMessageDto['sender'],
       content: message.content,
       createdAt: message.createdAt.toISOString(),
@@ -244,6 +277,8 @@ export class ProductivityService {
     emailUpdates: boolean;
     compactMode: boolean;
     accent: 'purple' | 'violet';
+    theme: 'light' | 'dark';
+    language: 'es' | 'en';
   }): UserSettingsDto {
     return {
       displayName: settings.displayName,
@@ -253,6 +288,8 @@ export class ProductivityService {
       emailUpdates: settings.emailUpdates,
       compactMode: settings.compactMode,
       accent: settings.accent,
+      theme: settings.theme,
+      language: settings.language,
     };
   }
 }

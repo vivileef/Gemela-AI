@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { authService } from '@/services/auth.service';
-import type { AuthCredentials, RegisterCredentials, User } from '@/types';
+import type { AuthCredentials, AuthResponse, RegisterCredentials, User } from '@/types';
 
 interface AuthState {
   user: User | null;
@@ -12,7 +12,7 @@ interface AuthState {
   hasHydrated: boolean;
   error: string | null;
   login: (credentials: AuthCredentials) => Promise<void>;
-  register: (credentials: RegisterCredentials) => Promise<void>;
+  register: (credentials: RegisterCredentials) => Promise<AuthResponse>;
   logout: () => Promise<void>;
   hydrateSession: () => Promise<void>;
   setHasHydrated: (value: boolean) => void;
@@ -56,11 +56,12 @@ export const useAuthStore = create<AuthState>()(
         try {
           const response = await authService.register(credentials);
           set({
-            user: response.user,
+            user: response.emailConfirmationRequired ? null : response.user,
             token: response.token,
             refreshToken: response.refreshToken,
             isLoading: false,
           });
+          return response;
         } catch (err) {
           set({
             error: err instanceof Error ? err.message : 'Error al registrarse',

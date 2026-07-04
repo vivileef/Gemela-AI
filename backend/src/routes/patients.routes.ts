@@ -10,12 +10,18 @@ const patientsController = new PatientsController(patientService);
 
 export const patientsRouter = Router();
 
-patientsRouter.use(createRateLimiter(), authenticateRequest, authorizeRoles('admin', 'medico'));
+patientsRouter.use(createRateLimiter(), authenticateRequest);
 
 patientsRouter.get('/', patientsController.list);
-patientsRouter.post('/', validateBody(createPatientSchema), patientsController.create);
 patientsRouter.get('/:patientId', patientsController.detail);
-patientsRouter.put('/:patientId', validateBody(updatePatientSchema), patientsController.update);
-patientsRouter.delete('/:patientId', patientsController.remove);
-patientsRouter.post('/:patientId/history', validateBody(addHistoryEntrySchema), patientsController.addHistory);
 patientsRouter.get('/:patientId/twin-summary', patientsController.twinSummary);
+
+patientsRouter.post('/', authorizeRoles('admin', 'medico'), validateBody(createPatientSchema), patientsController.create);
+patientsRouter.put('/:patientId', authorizeRoles('admin', 'medico'), validateBody(updatePatientSchema), patientsController.update);
+patientsRouter.delete('/:patientId', authorizeRoles('admin', 'medico'), patientsController.remove);
+patientsRouter.post(
+  '/:patientId/history',
+  authorizeRoles('admin', 'medico'),
+  validateBody(addHistoryEntrySchema),
+  patientsController.addHistory,
+);
