@@ -6,6 +6,7 @@ import type {
   Patient,
   PatientSelfProfile,
   PatientWellnessProfile,
+  WellnessLog,
 } from '@/types';
 
 export class PatientsServiceError extends Error {
@@ -66,6 +67,18 @@ function notifyPatientsChanged(): void {
   } catch {
     // Algunos navegadores bloquean localStorage; el evento local mantiene la UI sincronizada.
   }
+}
+
+interface WellnessLogInput {
+  recordedAt?: string;
+  sleepHours: number;
+  sleepQuality: PatientWellnessProfile['sleepQuality'];
+  wellbeingScore: number;
+  emotionalState: PatientWellnessProfile['emotionalState'];
+  cycleDay?: number | null;
+  cycleSymptoms?: string;
+  stressLevel?: number | null;
+  notes?: string;
 }
 
 class PatientsService {
@@ -269,6 +282,55 @@ class PatientsService {
       return await apiFetch<DigitalTwinSummary>(`/api/patients/${patientId}/twin-summary`, { token });
     } catch (error) {
       mapServiceError(error, 'No fue posible cargar la gemela digital.', PatientsServiceError);
+    }
+  }
+
+  async listMyWellnessLogs(days = 30): Promise<WellnessLog[]> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new PatientsServiceError('Debes iniciar sesión para ver tu historial de bienestar.');
+    }
+
+    try {
+      return await apiFetch<WellnessLog[]>(`/api/patients/me/wellness-logs?days=${days}`, { token });
+    } catch (error) {
+      mapServiceError(error, 'No fue posible cargar el historial de bienestar.', PatientsServiceError);
+    }
+  }
+
+  async addMyWellnessLog(input: WellnessLogInput): Promise<WellnessLog> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new PatientsServiceError('Debes iniciar sesión para registrar tu bienestar.');
+    }
+
+    try {
+      const log = await apiFetch<WellnessLog>('/api/patients/me/wellness-logs', {
+        method: 'POST',
+        token,
+        body: input,
+      });
+
+      notifyPatientsChanged();
+      return log;
+    } catch (error) {
+      mapServiceError(error, 'No fue posible guardar el registro de bienestar.', PatientsServiceError);
+    }
+  }
+
+  async listPatientWellnessLogs(patientId: string, days = 30): Promise<WellnessLog[]> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new PatientsServiceError('Debes iniciar sesión para ver el historial de bienestar.');
+    }
+
+    try {
+      return await apiFetch<WellnessLog[]>(`/api/patients/${patientId}/wellness-logs?days=${days}`, { token });
+    } catch (error) {
+      mapServiceError(error, 'No fue posible cargar el historial de bienestar.', PatientsServiceError);
     }
   }
 }

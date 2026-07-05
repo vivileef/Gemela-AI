@@ -2,6 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   AuthResponseDto,
   AuthUserDto,
+  ChangePasswordInput,
+  ForgotPasswordInput,
   LoginAuthInput,
   RefreshAuthInput,
   RegisterAuthInput,
@@ -129,6 +131,36 @@ export class AuthService {
       options: {
         emailRedirectTo: `${frontendUrl}/login?verified=1`,
       },
+    });
+
+    if (error) {
+      throw new HttpError(400, error.message);
+    }
+  }
+
+  async requestPasswordReset(input: ForgotPasswordInput): Promise<void> {
+    const frontendUrl = env.FRONTEND_URL ?? env.CORS_ORIGIN.split(',')[0]?.trim() ?? 'http://localhost:5173';
+    const { error } = await this.dependencies.supabaseAuth.auth.resetPasswordForEmail(input.email, {
+      redirectTo: `${frontendUrl}/login?reset=1`,
+    });
+
+    if (error) {
+      throw new HttpError(400, error.message);
+    }
+  }
+
+  async changePassword(supabaseUserId: string, email: string, input: ChangePasswordInput): Promise<void> {
+    const { error: verifyError } = await this.dependencies.supabaseAuth.auth.signInWithPassword({
+      email,
+      password: input.currentPassword,
+    });
+
+    if (verifyError) {
+      throw new HttpError(401, 'La contraseña actual no es correcta.');
+    }
+
+    const { error } = await this.dependencies.supabaseAdmin.auth.admin.updateUserById(supabaseUserId, {
+      password: input.newPassword,
     });
 
     if (error) {

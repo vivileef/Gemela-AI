@@ -1,9 +1,21 @@
 import { z } from 'zod';
+import { wellnessProfileSchema } from './patient.dto';
 
 const menstrualCycleSchema = z.object({
   regular: z.boolean(),
   lastPeriod: z.string().min(1),
   cycleLength: z.number().int().positive(),
+});
+
+const wellnessLogAiSchema = z.object({
+  recordedAt: z.string(),
+  sleepHours: z.number(),
+  sleepQuality: z.enum(['poor', 'fair', 'good', 'excellent']),
+  wellbeingScore: z.number().int().min(1).max(10),
+  emotionalState: z.enum(['low', 'balanced', 'elevated']),
+  stressLevel: z.number().int().min(1).max(10).nullable().optional(),
+  cycleDay: z.number().int().nullable().optional(),
+  cycleSymptoms: z.string().optional().default(''),
 });
 
 const patientInputSchema = z.object({
@@ -20,6 +32,8 @@ const patientInputSchema = z.object({
   menstrualCycle: menstrualCycleSchema,
   pregnancies: z.number().int().min(0),
   observations: z.string().default(''),
+  wellnessProfile: wellnessProfileSchema.optional(),
+  wellnessLogs: z.array(wellnessLogAiSchema).optional(),
 });
 
 export const aiAnalyzeSchema = z

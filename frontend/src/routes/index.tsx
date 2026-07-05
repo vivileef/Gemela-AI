@@ -8,6 +8,7 @@ import { ConsultationsPage } from '@/pages/ConsultationsPage';
 import { ReportsPage } from '@/pages/ReportsPage';
 import { CalendarPage } from '@/pages/CalendarPage';
 import { MessagesPage } from '@/pages/MessagesPage';
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
 import { VerifyEmailPage } from '@/pages/VerifyEmailPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { MyHealthPage } from '@/pages/MyHealthPage';
@@ -25,6 +26,7 @@ export function AppRoutes() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/register/:role" element={<RegisterPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       </Route>
 
       <Route element={<ProtectedRoute />}>

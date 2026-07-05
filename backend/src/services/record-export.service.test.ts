@@ -42,6 +42,21 @@ const sampleRecord: ExportableMedicalRecord = {
   healthDataConsent: true,
   healthDataConsentAt: '2026-06-01T00:00:00.000Z',
   healthDataConsentVersion: '1.0',
+  wellnessLogs: [
+    {
+      id: 'log-1',
+      recordedAt: '2026-07-01',
+      sleepHours: 7,
+      sleepQuality: 'good',
+      wellbeingScore: 8,
+      emotionalState: 'balanced',
+      cycleDay: 10,
+      cycleSymptoms: '',
+      stressLevel: 4,
+      notes: '',
+      createdAt: '2026-07-01T00:00:00.000Z',
+    },
+  ],
   reports: [
     {
       id: 'report-1',
@@ -64,6 +79,8 @@ describe('record export service', () => {
     const parsed = JSON.parse(buffer.toString('utf8')) as ExportableMedicalRecord;
 
     expect(parsed.patient.fullName).toBe('María García');
+    expect(parsed.patient.wellnessProfile.sleepHours).toBe(7);
+    expect(parsed.wellnessLogs).toHaveLength(1);
     expect(parsed.reports).toHaveLength(1);
     expect(parsed.careTeam?.name).toBe('Dra. Ana Torres');
   });

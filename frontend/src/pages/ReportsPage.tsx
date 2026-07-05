@@ -19,6 +19,7 @@ import { DropdownItem, DropdownMenu } from '@/components/ui/DropdownMenu';
 import { Modal } from '@/components/ui/Modal';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useI18n } from '@/hooks/useI18n';
 import { downloadReport } from '@/lib/report-export';
 import { formatDate } from '@/lib/utils';
 import { aiService } from '@/services/ai.service';
@@ -34,6 +35,7 @@ function scoreVariant(score: number) {
 type ViewMode = 'current' | 'version';
 
 export function ReportsPage() {
+  const { t } = useI18n();
   const user = useAuthStore((state) => state.user);
   const [reports, setReports] = useState<AiReport[]>([]);
   const [versions, setVersions] = useState<AiReportVersion[]>([]);
@@ -67,7 +69,7 @@ export function ReportsPage() {
         return sorted[0]?.id ?? '';
       });
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'No fue posible cargar los reportes.');
+      setError(loadError instanceof Error ? loadError.message : t('reports.loadError'));
     } finally {
       setIsLoading(false);
     }
@@ -79,7 +81,7 @@ export function ReportsPage() {
       const nextVersions = await aiService.listReportVersions(reportId);
       setVersions(nextVersions);
     } catch (versionError) {
-      setError(versionError instanceof Error ? versionError.message : 'No fue posible cargar versiones.');
+      setError(versionError instanceof Error ? versionError.message : t('reports.versionsLoadError'));
       setVersions([]);
     } finally {
       setIsLoadingVersions(false);
@@ -126,7 +128,7 @@ export function ReportsPage() {
         disclaimer: selectedVersion.disclaimer,
         provider: selectedVersion.provider,
         createdAt: selectedVersion.archivedAt,
-        versionLabel: `Versión ${selectedVersion.versionNumber}`,
+        versionLabel: `${t('reports.versionLabel')} ${selectedVersion.versionNumber}`,
       };
     }
 
@@ -154,7 +156,7 @@ export function ReportsPage() {
       setShowDeleteModal(false);
       await loadReports();
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : 'No fue posible eliminar el reporte.');
+      setError(deleteError instanceof Error ? deleteError.message : t('reports.deleteError'));
     } finally {
       setIsDeleting(false);
     }
@@ -176,7 +178,7 @@ export function ReportsPage() {
         viewMode === 'version' ? selectedVersionId ?? undefined : undefined,
       );
     } catch (exportError) {
-      setError(exportError instanceof Error ? exportError.message : 'No fue posible exportar el reporte.');
+      setError(exportError instanceof Error ? exportError.message : t('reports.exportError'));
     } finally {
       setIsExporting(false);
     }
@@ -198,7 +200,7 @@ export function ReportsPage() {
     try {
       await aiService.downloadAllReportsExport();
     } catch (exportError) {
-      setError(exportError instanceof Error ? exportError.message : 'No fue posible exportar los reportes.');
+      setError(exportError instanceof Error ? exportError.message : t('reports.bulkExportError'));
     } finally {
       setIsExporting(false);
     }
@@ -216,20 +218,20 @@ export function ReportsPage() {
 
   return (
     <AppLayout
-      title="Reportes"
+      title={t('page.reports')}
       actions={
         <div className="flex flex-wrap gap-2">
           {reports.length > 0 && (
             <Button size="sm" variant="outline" isLoading={isExporting} onClick={() => void handleBulkExport()}>
               <FileSpreadsheet className="h-4 w-4" />
-              Exportar todos
+              {t('reports.exportAll')}
             </Button>
           )}
           {canGenerate ? (
             <Link to="/consultations">
               <Button size="sm" variant="secondary">
                 <Brain className="h-4 w-4" />
-                Consultas IA
+                {t('page.consultations')}
               </Button>
             </Link>
           ) : undefined}
@@ -240,7 +242,7 @@ export function ReportsPage() {
 
       <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
         <Card padding="sm" className="flex flex-col overflow-hidden">
-          <CardHeader title="Historial" className="mb-2" />
+          <CardHeader title={t('reports.history')} className="mb-2" />
           <div className="flex-1 space-y-2 overflow-y-auto pr-1">
             {isLoading ? (
               Array.from({ length: 4 }).map((_, index) => (
@@ -264,12 +266,12 @@ export function ReportsPage() {
                   </div>
                   <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">
                     {formatDate(report.createdAt)}
-                    {report.versionCount ? ` · ${report.versionCount} versiones` : ''}
+                    {report.versionCount ? ` · ${report.versionCount} ${t('reports.versions')}` : ''}
                   </p>
                 </button>
               ))
             ) : (
-              <p className="text-sm text-[var(--text-muted)]">Sin reportes</p>
+              <p className="text-sm text-[var(--text-muted)]">{t('reports.noReports')}</p>
             )}
           </div>
         </Card>
@@ -298,13 +300,13 @@ export function ReportsPage() {
                           onClick={() => setShowDownloadMenu((open) => !open)}
                         >
                           <Download className="h-4 w-4" />
-                          Descargar
+                          {t('reports.download')}
                           <ChevronDown className="h-3.5 w-3.5" />
                         </Button>
                       }
                     >
                       <DropdownItem icon={<FileText className="h-4 w-4" />} onClick={() => handleClientDownload('txt')}>
-                        Texto (.txt)
+                        {t('reports.format.txt')}
                       </DropdownItem>
                       <DropdownItem icon={<FileJson className="h-4 w-4" />} onClick={() => handleClientDownload('json')}>
                         JSON
@@ -316,10 +318,10 @@ export function ReportsPage() {
                         PDF
                       </DropdownItem>
                       <DropdownItem icon={<FileSpreadsheet className="h-4 w-4" />} onClick={() => void handleServerExport('xlsx')}>
-                        Excel (.xlsx)
+                        {t('reports.format.excel')}
                       </DropdownItem>
                       <DropdownItem icon={<FileType className="h-4 w-4" />} onClick={() => void handleServerExport('docx')}>
-                        Word (.docx)
+                        {t('reports.format.word')}
                       </DropdownItem>
                     </DropdownMenu>
                     {canManage && viewMode === 'current' && (
@@ -330,7 +332,7 @@ export function ReportsPage() {
                         onClick={() => setShowDeleteModal(true)}
                       >
                         <Trash2 className="h-4 w-4" />
-                        Eliminar
+                        {t('reports.delete')}
                       </Button>
                     )}
                   </div>
@@ -341,7 +343,7 @@ export function ReportsPage() {
                 <div className="mb-4 rounded-xl border border-[var(--border)] p-3">
                   <div className="mb-2 flex items-center gap-2 text-sm font-medium text-[var(--text)]">
                     <History className="h-4 w-4 text-primary-500" />
-                    Versiones anteriores
+                    {t('reports.previousVersions')}
                   </div>
                   {isLoadingVersions ? (
                     <Skeleton className="h-10 w-full rounded-lg" />
@@ -356,7 +358,7 @@ export function ReportsPage() {
                             : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-muted)]'
                         }`}
                       >
-                        Actual
+                        {t('reports.current')}
                       </button>
                       {versions.map((version) => (
                         <button
@@ -380,7 +382,7 @@ export function ReportsPage() {
               <p className="mb-4 text-sm text-[var(--text-muted)]">{displayedReport.summary}</p>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <p className="mb-2 text-sm font-medium text-[var(--text)]">Riesgos</p>
+                  <p className="mb-2 text-sm font-medium text-[var(--text)]">{t('reports.risks')}</p>
                   <div className="space-y-1.5">
                     {displayedReport.riskFactors.map((risk) => (
                       <div key={risk} className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm text-[var(--text-muted)]">
@@ -390,7 +392,7 @@ export function ReportsPage() {
                   </div>
                 </div>
                 <div>
-                  <p className="mb-2 text-sm font-medium text-[var(--text)]">Recomendaciones</p>
+                  <p className="mb-2 text-sm font-medium text-[var(--text)]">{t('reports.recommendations')}</p>
                   <div className="space-y-1.5">
                     {displayedReport.recommendations.map((item) => (
                       <div key={item} className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm text-[var(--text-muted)]">
@@ -401,7 +403,7 @@ export function ReportsPage() {
                 </div>
               </div>
               <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3">
-                <p className="text-xs font-medium uppercase tracking-wide text-amber-600">Aviso legal</p>
+                <p className="text-xs font-medium uppercase tracking-wide text-amber-600">{t('reports.legalNotice')}</p>
                 <p className="mt-1 text-xs text-[var(--text-muted)]">{displayedReport.disclaimer}</p>
               </div>
               <p className="mt-4 text-xs text-[var(--text-muted)]">
@@ -411,7 +413,7 @@ export function ReportsPage() {
           ) : (
             <div className="flex h-full flex-col items-center justify-center text-[var(--text-muted)]">
               <FileText className="mb-2 h-8 w-8" />
-              <p className="text-sm">Selecciona un reporte</p>
+              <p className="text-sm">{t('reports.selectReport')}</p>
             </div>
           )}
         </Card>
@@ -419,26 +421,26 @@ export function ReportsPage() {
 
       <Modal
         open={showDeleteModal}
-        title="Eliminar reporte"
+        title={t('reports.deleteTitle')}
         onClose={() => setShowDeleteModal(false)}
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setShowDeleteModal(false)}>
-              Cancelar
+              {t('cancel')}
             </Button>
             <Button
               className="bg-red-600 text-white hover:bg-red-700"
               isLoading={isDeleting}
               onClick={() => void handleDeleteReport()}
             >
-              Eliminar reporte
+              {t('reports.deleteAction')}
             </Button>
           </div>
         }
       >
         <p className="text-sm text-[var(--text-muted)]">
-          ¿Eliminar el reporte de <strong className="text-[var(--text)]">{selectedReport?.patientName}</strong>?
-          Se eliminarán también todas sus versiones archivadas. Podrás generar un nuevo análisis desde Consultas IA.
+          {t('reports.deleteConfirm')} <strong className="text-[var(--text)]">{selectedReport?.patientName}</strong>?
+          {t('reports.deleteHint')}
         </p>
       </Modal>
     </AppLayout>

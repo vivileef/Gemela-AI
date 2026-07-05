@@ -5,13 +5,16 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
-import { t } from '@/lib/i18n';
+import { useI18n } from '@/hooks/useI18n';
+import { authService } from '@/services/auth.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import type { AppLanguage, AppTheme, UserSettings } from '@/types';
 
 export function SettingsPage() {
+  const { t } = useI18n();
   const user = useAuthStore((state) => state.user);
+  const token = useAuthStore((state) => state.token);
   const logout = useAuthStore((state) => state.logout);
   const isLoadingAuth = useAuthStore((state) => state.isLoading);
   const storedSettings = useSettingsStore((state) => state.settings);
@@ -20,9 +23,10 @@ export function SettingsPage() {
   const navigate = useNavigate();
   const [settings, setSettings] = useState<UserSettings | null>(storedSettings);
   const [isSaving, setIsSaving] = useState(false);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({ current: '', next: '', confirm: '' });
+  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const language = settings?.language ?? 'es';
 
   const refresh = useCallback(async () => {
     setError(null);
@@ -53,7 +57,8 @@ export function SettingsPage() {
 
     try {
       const next = { ...settings, ...patch };
-      await updateSettings(next);
+      const { email: _email, ...persistable } = next;
+      await updateSettings({ ...persistable, email: settings.email });
       setSettings(next);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Error al guardar');
@@ -62,24 +67,50 @@ export function SettingsPage() {
     }
   }
 
+  async function handleChangePassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPasswordSuccess(null);
+    setError(null);
+
+    if (passwordForm.next !== passwordForm.confirm) {
+      setError(t('auth.passwordMismatch'));
+      return;
+    }
+
+    setIsChangingPassword(true);
+
+    try {
+      if (!token) {
+        throw new Error('No hay sesión activa.');
+      }
+      await authService.changePassword(passwordForm.current, passwordForm.next, token);
+      setPasswordForm({ current: '', next: '', confirm: '' });
+      setPasswordSuccess(t('auth.passwordChanged'));
+    } catch (changeError) {
+      setError(changeError instanceof Error ? changeError.message : t('auth.forgotPasswordError'));
+    } finally {
+      setIsChangingPassword(false);
+    }
+  }
+
   if (!settings) {
     return (
-      <AppLayout title={t('settings', language)}>
-        <p className="text-sm text-[var(--text-muted)]">{t('loading', language)}</p>
+      <AppLayout title={t('settings')}>
+        <p className="text-sm text-[var(--text-muted)]">{t('loading')}</p>
       </AppLayout>
     );
   }
 
   return (
-    <AppLayout title={t('settings', language)}>
+    <AppLayout title={t('settings')}>
       <PageErrorBanner error={error} onRetry={() => void refresh()} />
 
       <div className="mx-auto grid max-w-3xl grid-cols-1 gap-4">
         <Card padding="lg">
-          <CardHeader title={t('appearance', language)} />
+          <CardHeader title={t('appearance')} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5">
-              <span className="text-sm text-[var(--text-muted)]">{t('language', language)}</span>
+              <span className="text-sm text-[var(--text-muted)]">{t('language')}</span>
               <select
                 value={settings.language}
                 onChange={(event) => {
@@ -104,18 +135,18 @@ export function SettingsPage() {
                 }}
                 className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)]"
               >
-                <option value="dark">{t('darkTheme', language)}</option>
-                <option value="light">{t('lightTheme', language)}</option>
+                <option value="dark">{t('darkTheme')}</option>
+                <option value="light">{t('lightTheme')}</option>
               </select>
             </label>
           </div>
         </Card>
 
         <Card padding="lg">
-          <CardHeader title={t('notifications', language)} />
+          <CardHeader title={t('notifications')} />
           <div className="space-y-3">
             <label className="flex items-center justify-between rounded-xl border border-[var(--border)] px-4 py-3">
-              <span className="text-sm text-[var(--text)]">{t('enableNotifications', language)}</span>
+              <span className="text-sm text-[var(--text)]">{t('enableNotifications')}</span>
               <input
                 type="checkbox"
                 checked={settings.notifications}
@@ -127,7 +158,7 @@ export function SettingsPage() {
               />
             </label>
             <label className="flex items-center justify-between rounded-xl border border-[var(--border)] px-4 py-3">
-              <span className="text-sm text-[var(--text)]">{t('emailUpdates', language)}</span>
+              <span className="text-sm text-[var(--text)]">{t('emailUpdates')}</span>
               <input
                 type="checkbox"
                 checked={settings.emailUpdates}
@@ -139,7 +170,7 @@ export function SettingsPage() {
               />
             </label>
             <label className="flex items-center justify-between rounded-xl border border-[var(--border)] px-4 py-3">
-              <span className="text-sm text-[var(--text)]">{t('compactMode', language)}</span>
+              <span className="text-sm text-[var(--text)]">{t('compactMode')}</span>
               <input
                 type="checkbox"
                 checked={settings.compactMode}
@@ -154,7 +185,7 @@ export function SettingsPage() {
         </Card>
 
         <Card padding="lg">
-          <CardHeader title={t('account', language)} />
+          <CardHeader title={t('account')} />
           <form
             className="space-y-3"
             onSubmit={(event) => {
@@ -171,10 +202,43 @@ export function SettingsPage() {
               label="Email"
               type="email"
               value={settings.email}
-              onChange={(event) => setSettings({ ...settings, email: event.target.value })}
+              readOnly
+              className="cursor-not-allowed opacity-70"
             />
+            <p className="text-xs text-[var(--text-muted)]">{t('auth.emailReadOnly')}</p>
             <Button type="submit" isLoading={isSaving}>
-              {t('save', language)}
+              {t('save')}
+            </Button>
+          </form>
+
+          <form className="mt-6 space-y-3 border-t border-[var(--border)] pt-6" onSubmit={(event) => void handleChangePassword(event)}>
+            <CardHeader title={t('auth.changePassword')} />
+            <Input
+              label={t('auth.currentPassword')}
+              type="password"
+              value={passwordForm.current}
+              onChange={(event) => setPasswordForm({ ...passwordForm, current: event.target.value })}
+              required
+            />
+            <Input
+              label={t('auth.newPassword')}
+              type="password"
+              value={passwordForm.next}
+              onChange={(event) => setPasswordForm({ ...passwordForm, next: event.target.value })}
+              required
+            />
+            <Input
+              label={t('auth.confirmPassword')}
+              type="password"
+              value={passwordForm.confirm}
+              onChange={(event) => setPasswordForm({ ...passwordForm, confirm: event.target.value })}
+              required
+            />
+            {passwordSuccess && (
+              <p className="text-sm text-emerald-600">{passwordSuccess}</p>
+            )}
+            <Button type="submit" variant="secondary" isLoading={isChangingPassword}>
+              {t('auth.changePassword')}
             </Button>
           </form>
           <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
@@ -190,7 +254,7 @@ export function SettingsPage() {
                 navigate('/login', { replace: true });
               }}
             >
-              {t('logout', language)}
+              {t('logout')}
             </Button>
           </div>
         </Card>

@@ -23,6 +23,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const verified = searchParams.get('verified') === '1';
+  const reset = searchParams.get('reset') === '1';
   const { login, isLoading, error, clearError } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
   const { t, language } = useI18n();
@@ -111,6 +112,12 @@ export function LoginPage() {
       {verified && (
         <div className="mt-4 rounded-xl border border-[var(--alert-success-text)]/30 bg-[var(--alert-success-bg)] px-4 py-3 text-sm text-[var(--alert-success-text)]">
           {t('auth.verified')}
+        </div>
+      )}
+
+      {reset && (
+        <div className="mt-4 rounded-xl border border-[var(--alert-success-text)]/30 bg-[var(--alert-success-bg)] px-4 py-3 text-sm text-[var(--alert-success-text)]">
+          {t('auth.passwordChanged')}
         </div>
       )}
 

@@ -2,7 +2,9 @@ import type {
   AddHistoryEntryInput,
   CareTeamMemberDto,
   CreatePatientInput,
+  CreateWellnessLogInput,
   DigitalTwinSummaryDto,
+  ListWellnessLogsQuery,
   PatientDto,
   PatientSelfProfileDto,
   PatientRiskLevel,
@@ -11,11 +13,24 @@ import type {
   UpdateConsentInput,
   UpdatePatientInput,
   UpdateSelfPatientInput,
+  WellnessLogDto,
 } from '../dto/patient.dto';
 import { CURRENT_CONSENT_VERSION, wellnessProfileSchema } from '../dto/patient.dto';
 import type { PatientAiInput } from '../dto/ai.dto';
+import {
+  buildWellnessRecommendations,
+  buildWellnessRiskFactors,
+  buildWellnessTwinIndicators,
+  buildWellnessLogRecommendations,
+  buildWellnessLogRiskFactors,
+  buildWellnessLogTwinIndicators,
+  calculateWellnessScoreAdjustment,
+  calculateWellnessLogScoreAdjustment,
+  mapWellnessLogsToTrendPoints,
+  normalizeWellnessProfile,
+} from '../lib/wellness-insights';
 import { HttpError } from '../utils/http-error';
-import type { PatientRecord } from '../repositories/db.types';
+import type { PatientRecord, WellnessLogRecord } from '../repositories/db.types';
 import type { AiReportRepository } from '../repositories/ai-report.repository';
 import type { PatientRepository } from '../repositories/patient.repository';
 import type { UserRepository } from '../repositories/user.repository';
@@ -97,13 +112,18 @@ export class PatientService {
     this.assertCanManagePatients(context);
     const existing = await this.requireAccessiblePatient(context, patientId);
     const metrics = this.calculateMetrics(input, existing.history);
+    const wellnessProfile = input.wellnessProfile
+      ? wellnessProfileSchema.parse({ ...existing.wellnessProfile, ...input.wellnessProfile })
+      : undefined;
     const patient = await this.patientRepository.update(patientId, {
       ...input,
       ...metrics,
-      wellnessProfile: input.wellnessProfile
-        ? wellnessProfileSchema.parse({ ...existing.wellnessProfile, ...input.wellnessProfile })
-        : undefined,
+      wellnessProfile,
     });
+
+    if (wellnessProfile) {
+      await this.syncWellnessLogFromProfile(patientId, wellnessProfile, patient.menstrualCycle);
+    }
 
     return this.mapToDto(patient);
   }
@@ -118,17 +138,46 @@ export class PatientService {
     this.assertIsPatient(context);
     const existing = await this.requireLinkedPatient(context.userProfileId);
     const metrics = this.calculateMetrics(input, existing.history);
+    const wellnessProfile = input.wellnessProfile
+      ? wellnessProfileSchema.parse({ ...existing.wellnessProfile, ...input.wellnessProfile })
+      : undefined;
     const patient = await this.patientRepository.update(existing.id, {
       ...input,
       contactEmail: existing.contactEmail ?? undefined,
       ...metrics,
       profileCompleted: input.profileCompleted ?? existing.profileCompleted,
-      wellnessProfile: input.wellnessProfile
-        ? wellnessProfileSchema.parse({ ...existing.wellnessProfile, ...input.wellnessProfile })
-        : undefined,
+      wellnessProfile,
     });
 
+    if (wellnessProfile) {
+      await this.syncWellnessLogFromProfile(existing.id, wellnessProfile, patient.menstrualCycle);
+    }
+
     return this.mapToSelfDto(patient);
+  }
+
+  async listMyWellnessLogs(context: PatientAccessContext, query: ListWellnessLogsQuery): Promise<WellnessLogDto[]> {
+    this.assertIsPatient(context);
+    const patient = await this.requireLinkedPatient(context.userProfileId);
+    const logs = await this.patientRepository.findWellnessLogsByPatientId(patient.id, query.days);
+    return logs.map((log) => this.mapWellnessLogToDto(log));
+  }
+
+  async addMyWellnessLog(context: PatientAccessContext, input: CreateWellnessLogInput): Promise<WellnessLogDto> {
+    this.assertIsPatient(context);
+    const patient = await this.requireLinkedPatient(context.userProfileId);
+    const log = await this.patientRepository.upsertWellnessLog(patient.id, input);
+    return this.mapWellnessLogToDto(log);
+  }
+
+  async listPatientWellnessLogs(
+    context: PatientAccessContext,
+    patientId: string,
+    query: ListWellnessLogsQuery,
+  ): Promise<WellnessLogDto[]> {
+    await this.requireAccessiblePatient(context, patientId);
+    const logs = await this.patientRepository.findWellnessLogsByPatientId(patientId, query.days);
+    return logs.map((log) => this.mapWellnessLogToDto(log));
   }
 
   async updateSelfConsent(context: PatientAccessContext, input: UpdateConsentInput): Promise<PatientSelfProfileDto> {
@@ -160,12 +209,14 @@ export class PatientService {
 
     const selfProfile = await this.mapToSelfDto(patient);
     const reports = await this.aiReportRepository.findManyByLinkedPatientUser(context.userProfileId);
+    const wellnessLogs = await this.patientRepository.findWellnessLogsByPatientId(patient.id, 30);
     const exportable: ExportableMedicalRecord = {
       patient: this.mapToDto(patient),
       careTeam: selfProfile.careTeam,
       healthDataConsent: patient.healthDataConsent,
       healthDataConsentAt: patient.healthDataConsentAt?.toISOString() ?? null,
       healthDataConsentVersion: patient.healthDataConsentVersion,
+      wellnessLogs: wellnessLogs.map((log) => this.mapWellnessLogToDto(log)),
       reports: reports.map((report) => ({
         id: report.id,
         summary: report.summary,
@@ -242,12 +293,26 @@ export class PatientService {
 
   async getTwinSummary(context: PatientAccessContext, patientId: string): Promise<DigitalTwinSummaryDto> {
     const patient = await this.requireAccessiblePatient(context, patientId);
-    return this.buildTwinSummary(patient);
+    const logs = await this.patientRepository.findWellnessLogsByPatientId(patientId, 30);
+    return this.buildTwinSummary(patient, logs);
   }
 
   async getPatientForAnalysis(context: PatientAccessContext, patientId: string): Promise<PatientAiInput> {
     const patient = await this.requireAccessiblePatient(context, patientId);
-    return this.mapToAiInput(patient);
+    const logs = await this.patientRepository.findWellnessLogsByPatientId(patientId, 30);
+    return {
+      ...this.mapToAiInput(patient),
+      wellnessLogs: logs.map((log) => ({
+        recordedAt: log.recordedAt,
+        sleepHours: log.sleepHours,
+        sleepQuality: log.sleepQuality,
+        wellbeingScore: log.wellbeingScore,
+        emotionalState: log.emotionalState,
+        stressLevel: log.stressLevel,
+        cycleDay: log.cycleDay,
+        cycleSymptoms: log.cycleSymptoms,
+      })),
+    };
   }
 
   private assertCanManagePatients(context: PatientAccessContext): void {
@@ -364,9 +429,11 @@ export class PatientService {
     return 'stable';
   }
 
-  private buildTwinSummary(patient: PatientRecord): DigitalTwinSummaryDto {
+  private buildTwinSummary(patient: PatientRecord, wellnessLogs: WellnessLogRecord[]): DigitalTwinSummaryDto {
     const riskLevel = this.calculateRiskLevel(patient);
-    const healthScore = this.calculateHealthScore(patient, riskLevel);
+    const healthScore = this.calculateHealthScore(patient, riskLevel, wellnessLogs);
+    const wellness = normalizeWellnessProfile(patient.wellnessProfile);
+    const logTrends = mapWellnessLogsToTrendPoints(wellnessLogs);
 
     return {
       patientId: patient.id,
@@ -375,6 +442,8 @@ export class PatientService {
       state: this.describeState(healthScore),
       riskLevel,
       indicators: [
+        ...buildWellnessTwinIndicators(wellness),
+        ...buildWellnessLogTwinIndicators(logTrends),
         {
           label: 'IMC',
           value: patient.bmi.toFixed(1),
@@ -394,15 +463,21 @@ export class PatientService {
           trend: patient.history.length > 2 ? 'up' : 'stable',
         },
       ],
-      evolution: this.buildEvolutionSeries(patient, healthScore),
-      risks: this.buildRisks(patient),
-      recommendations: this.buildRecommendations(patient),
+      evolution: this.buildEvolutionSeries(patient, healthScore, wellnessLogs),
+      risks: [...this.buildRisks(patient), ...buildWellnessRiskFactors(wellness), ...buildWellnessLogRiskFactors(logTrends)],
+      recommendations: [
+        ...this.buildRecommendations(patient),
+        ...buildWellnessRecommendations(wellness),
+        ...buildWellnessLogRecommendations(logTrends),
+      ],
       warning: 'La gemela digital ofrece análisis informativo y no sustituye la atención médica.',
     };
   }
 
-  private calculateHealthScore(patient: PatientRecord, riskLevel: PatientRiskLevel): number {
+  private calculateHealthScore(patient: PatientRecord, riskLevel: PatientRiskLevel, wellnessLogs: WellnessLogRecord[] = []): number {
     let score = 88;
+    const wellness = normalizeWellnessProfile(patient.wellnessProfile);
+    const logTrends = mapWellnessLogsToTrendPoints(wellnessLogs);
 
     if (patient.bmi >= 30) score -= 15;
     else if (patient.bmi >= 25) score -= 8;
@@ -415,6 +490,9 @@ export class PatientService {
     if (riskLevel === 'medium') score -= 5;
     if (riskLevel === 'high') score -= 12;
 
+    score += calculateWellnessScoreAdjustment(wellness);
+    score += calculateWellnessLogScoreAdjustment(logTrends);
+
     return Math.max(52, Math.min(96, score));
   }
 
@@ -424,7 +502,14 @@ export class PatientService {
     return 'Monitoreo cercano sugerido';
   }
 
-  private buildEvolutionSeries(patient: PatientRecord, baseScore: number) {
+  private buildEvolutionSeries(patient: PatientRecord, baseScore: number, wellnessLogs: WellnessLogRecord[] = []) {
+    if (wellnessLogs.length >= 3) {
+      return wellnessLogs.slice(-6).map((log) => ({
+        month: new Date(`${log.recordedAt}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }),
+        score: Math.max(50, Math.min(96, Math.round(52 + log.wellbeingScore * 4.4))),
+      }));
+    }
+
     return [
       { month: 'Ene', score: Math.max(50, baseScore - 7) },
       { month: 'Feb', score: Math.max(50, baseScore - 5) },
@@ -480,6 +565,7 @@ export class PatientService {
       menstrualCycle: patient.menstrualCycle,
       pregnancies: patient.pregnancies,
       observations: patient.observations,
+      wellnessProfile: patient.wellnessProfile,
     };
   }
 
@@ -510,6 +596,51 @@ export class PatientService {
       healthDataConsentAt: patient.healthDataConsentAt?.toISOString() ?? null,
       healthDataConsentVersion: patient.healthDataConsentVersion,
     };
+  }
+
+  private mapWellnessLogToDto(log: WellnessLogRecord): WellnessLogDto {
+    return {
+      id: log.id,
+      recordedAt: log.recordedAt,
+      sleepHours: log.sleepHours,
+      sleepQuality: log.sleepQuality,
+      wellbeingScore: log.wellbeingScore,
+      emotionalState: log.emotionalState,
+      cycleDay: log.cycleDay,
+      cycleSymptoms: log.cycleSymptoms,
+      stressLevel: log.stressLevel,
+      notes: log.notes,
+      createdAt: log.createdAt.toISOString(),
+    };
+  }
+
+  private async syncWellnessLogFromProfile(
+    patientId: string,
+    profile: PatientRecord['wellnessProfile'],
+    menstrualCycle: PatientRecord['menstrualCycle'],
+  ): Promise<void> {
+    await this.patientRepository.upsertWellnessLog(patientId, {
+      sleepHours: profile.sleepHours,
+      sleepQuality: profile.sleepQuality,
+      wellbeingScore: profile.wellbeingScore,
+      emotionalState: profile.emotionalState,
+      cycleDay: this.computeCycleDay(menstrualCycle.lastPeriod, menstrualCycle.cycleLength),
+      cycleSymptoms: '',
+      notes: '',
+    });
+  }
+
+  private computeCycleDay(lastPeriod: string, cycleLength: number, recordedAt?: string): number | null {
+    const today = recordedAt ?? new Date().toISOString().slice(0, 10);
+    const last = new Date(`${lastPeriod}T12:00:00`);
+    const current = new Date(`${today}T12:00:00`);
+    const diffDays = Math.floor((current.getTime() - last.getTime()) / 86_400_000);
+
+    if (diffDays < 0 || cycleLength <= 0) {
+      return null;
+    }
+
+    return (diffDays % cycleLength) + 1;
   }
 
   private mapToDto(patient: PatientRecord): PatientDto {

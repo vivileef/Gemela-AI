@@ -5,11 +5,26 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
+import { useI18n } from '@/hooks/useI18n';
 import { productivityService } from '@/services/productivity.service';
 import { useAuthStore } from '@/stores/auth.store';
 import type { ChatMessage, Conversation } from '@/types';
 
+function conversationsEqual(a: Conversation[], b: Conversation[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((item, index) => {
+    const other = b[index];
+    return item.id === other.id && item.name === other.name && item.unread === other.unread;
+  });
+}
+
+function messagesEqual(a: ChatMessage[], b: ChatMessage[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((item, index) => item.id === b[index].id && item.content === b[index].content);
+}
+
 export function MessagesPage() {
+  const { t } = useI18n();
   const user = useAuthStore((state) => state.user);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedConversationId, setSelectedConversationId] = useState<string>('');
@@ -21,28 +36,32 @@ export function MessagesPage() {
 
   const loadConversations = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
-    setError(null);
+    if (!silent) setError(null);
+
     try {
       const next = await productivityService.listConversations();
-      setConversations(next);
+      setConversations((current) => (conversationsEqual(current, next) ? current : next));
       setSelectedConversationId((current) =>
         current && next.some((c) => c.id === current) ? current : next[0]?.id ?? '',
       );
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Error al cargar conversaciones');
+      if (!silent) {
+        setError(loadError instanceof Error ? loadError.message : t('messages.loadConversationsError'));
+      }
     } finally {
       if (!silent) setIsLoading(false);
     }
-  }, []);
+  }, [t]);
 
   const loadMessages = useCallback(async (conversationId: string, silent = false) => {
     if (!conversationId) {
       setMessages([]);
       return;
     }
+
     try {
       const nextMessages = await productivityService.listMessages(conversationId);
-      setMessages(nextMessages);
+      setMessages((current) => (messagesEqual(current, nextMessages) ? current : nextMessages));
       if (!silent) {
         setConversations((current) =>
           current.map((c) => (c.id === conversationId ? { ...c, unread: 0 } : c)),
@@ -50,10 +69,10 @@ export function MessagesPage() {
       }
     } catch (loadError) {
       if (!silent) {
-        setError(loadError instanceof Error ? loadError.message : 'Error al cargar mensajes');
+        setError(loadError instanceof Error ? loadError.message : t('messages.loadMessagesError'));
       }
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void loadConversations();
@@ -61,11 +80,15 @@ export function MessagesPage() {
 
   useEffect(() => {
     if (!selectedConversationId) return;
+
     void loadMessages(selectedConversationId);
+
     const interval = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
       void loadMessages(selectedConversationId, true);
       void loadConversations(true);
-    }, 4000);
+    }, 10000);
+
     return () => window.clearInterval(interval);
   }, [selectedConversationId, loadMessages, loadConversations]);
 
@@ -85,22 +108,22 @@ export function MessagesPage() {
       setMessages((current) => [...current, message]);
       setDraft('');
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : 'Error al enviar');
+      setError(sendError instanceof Error ? sendError.message : t('messages.sendError'));
     } finally {
       setIsSending(false);
     }
   }
 
   return (
-    <AppLayout>
+    <AppLayout title={t('page.messages')}>
       <PageErrorBanner error={error} onRetry={() => void loadConversations()} />
 
       <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
         <Card padding="sm" className="flex flex-col overflow-hidden">
-          <CardHeader title="Conversaciones" className="mb-2" />
+          <CardHeader title={t('messages.conversations')} className="mb-2" />
           <div className="flex-1 space-y-2 overflow-y-auto pr-1">
-            {isLoading ? (
-              <p className="text-sm text-[var(--text-muted)]">Cargando...</p>
+            {isLoading && !conversations.length ? (
+              <p className="text-sm text-[var(--text-muted)]">{t('loading')}</p>
             ) : (
               conversations.map((conversation) => (
                 <button
@@ -124,7 +147,7 @@ export function MessagesPage() {
         </Card>
 
         <Card padding="lg" className="flex flex-col overflow-hidden">
-          <CardHeader title={selectedConversation?.name ?? 'Mensajes'} className="mb-2 shrink-0" />
+          <CardHeader title={selectedConversation?.name ?? t('messages.title')} className="mb-2 shrink-0" />
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
             {messages.map((message) => {
               const isOutgoing = message.sender === outgoingRole;
@@ -137,14 +160,14 @@ export function MessagesPage() {
                   >
                     {message.content}
                     <p className={`mt-1 text-[10px] ${isOutgoing ? 'text-primary-100' : 'text-[var(--text-muted)]'}`}>
-                      {new Date(message.createdAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+                      {new Date(message.createdAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
                     </p>
                   </div>
                 </div>
               );
             })}
-            {!messages.length && (
-              <p className="text-center text-sm text-[var(--text-muted)]">Sin mensajes</p>
+            {!messages.length && !isLoading && (
+              <p className="text-center text-sm text-[var(--text-muted)]">{t('noMessages')}</p>
             )}
           </div>
           <div className="mt-3 flex shrink-0 gap-2 border-t border-[var(--border)] pt-3">
@@ -152,7 +175,7 @@ export function MessagesPage() {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && void handleSend()}
-              placeholder="Escribe un mensaje..."
+              placeholder={t('messages.placeholder')}
               disabled={!selectedConversation || isSending}
               className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-primary-500"
             />

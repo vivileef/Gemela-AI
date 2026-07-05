@@ -7,6 +7,7 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { EvolutionChart } from '@/components/charts/EvolutionChart';
 import { DigitalTwinView } from '@/components/digital-twin';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
+import { SegmentTabs } from '@/components/ui/SegmentTabs';
 import { Skeleton, StatCardSkeleton } from '@/components/ui/Skeleton';
 import { patientsService } from '@/services/patients.service';
 import type { DigitalTwinSummary, Patient } from '@/types';
@@ -26,6 +27,7 @@ export function DigitalTwinsPage() {
   const [isLoadingSummary, setIsLoadingSummary] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState<'twin' | 'evolution' | 'insights'>('twin');
 
   useEffect(() => {
     void loadPatients();
@@ -187,7 +189,7 @@ export function DigitalTwinsPage() {
           </div>
         </Card>
 
-        <div className="space-y-6">
+        <div className="space-y-4">
           {isLoadingPatients ? (
             <Card padding="lg">
               <Skeleton className="mb-4 h-6 w-56" />
@@ -195,30 +197,44 @@ export function DigitalTwinsPage() {
             </Card>
           ) : selectedPatient ? (
             <>
-              {isLoadingSummary ? (
-                <Card padding="lg">
-                  <Skeleton className="mb-4 h-6 w-48" />
-                  <Skeleton className="h-[520px] w-full rounded-3xl" />
-                </Card>
-              ) : (
-                <DigitalTwinView patient={selectedPatient} summary={summary} />
+              <SegmentTabs
+                tabs={[
+                  { id: 'twin', label: t('tabs.twin') },
+                  { id: 'evolution', label: t('tabs.evolution') },
+                  { id: 'insights', label: t('tabs.insights') },
+                ]}
+                activeId={detailTab}
+                onChange={(id) => setDetailTab(id as typeof detailTab)}
+              />
+
+              {detailTab === 'twin' && (
+                isLoadingSummary ? (
+                  <Card padding="lg">
+                    <Skeleton className="mb-4 h-6 w-48" />
+                    <Skeleton className="h-[520px] w-full rounded-3xl" />
+                  </Card>
+                ) : (
+                  <DigitalTwinView patient={selectedPatient} summary={summary} />
+                )
               )}
 
-              {summary && (
-                <>
-                  <Card padding="lg">
-                    <CardHeader title={t('twins.evolutionTitle')} subtitle={t('twins.evolutionSub')} />
-                    <div className="rounded-3xl border border-[var(--border)] p-4">
-                      <EvolutionChart
-                        data={summary.evolution.map((point) => ({
-                          month: point.month,
-                          patients: point.score,
-                        }))}
-                      />
-                    </div>
-                  </Card>
+              {detailTab === 'evolution' && summary && (
+                <Card padding="lg">
+                  <CardHeader title={t('twins.evolutionTitle')} subtitle={t('twins.evolutionSub')} />
+                  <div className="rounded-3xl border border-[var(--border)] p-4">
+                    <EvolutionChart
+                      data={summary.evolution.map((point) => ({
+                        month: point.month,
+                        patients: point.score,
+                      }))}
+                    />
+                  </div>
+                </Card>
+              )}
 
-                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {detailTab === 'insights' && summary && (
+                <>
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                     <Card padding="lg">
                       <CardHeader title={t('twins.risks')} subtitle={t('twins.risksSub')} />
                       <ul className="space-y-3 text-sm text-[var(--text-muted)]">
@@ -246,6 +262,12 @@ export function DigitalTwinsPage() {
                     {summary.warning}
                   </p>
                 </>
+              )}
+
+              {detailTab !== 'twin' && !summary && !isLoadingSummary && (
+                <Card padding="lg">
+                  <CardHeader title={t('noData')} subtitle={t('twins.noSelectionSub')} />
+                </Card>
               )}
             </>
           ) : (

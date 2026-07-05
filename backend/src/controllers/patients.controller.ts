@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import type { PatientService } from '../services/patient.service';
-import { recordExportFormatSchema } from '../dto/patient.dto';
+import { recordExportFormatSchema, listWellnessLogsQuerySchema } from '../dto/patient.dto';
 import { asyncHandler } from '../utils/async-handler';
 import { HttpError } from '../utils/http-error';
 
@@ -179,5 +179,59 @@ export class PatientsController {
     res.setHeader('Content-Type', exported.mimeType);
     res.setHeader('Content-Disposition', `attachment; filename="${exported.filename}"`);
     res.status(200).send(exported.buffer);
+  });
+
+  listMyWellnessLogs = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    if (!req.auth) {
+      throw new HttpError(401, 'No se pudo validar la sesión del usuario.');
+    }
+
+    const parsedQuery = listWellnessLogsQuerySchema.safeParse(req.query);
+    if (!parsedQuery.success) {
+      throw new HttpError(400, 'Parámetros de consulta no válidos.');
+    }
+
+    const logs = await this.patientService.listMyWellnessLogs(
+      { userProfileId: req.auth.userProfileId, roles: req.auth.roles },
+      parsedQuery.data,
+    );
+
+    res.status(200).json({ data: logs });
+  });
+
+  addMyWellnessLog = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    if (!req.auth) {
+      throw new HttpError(401, 'No se pudo validar la sesión del usuario.');
+    }
+
+    const log = await this.patientService.addMyWellnessLog(
+      { userProfileId: req.auth.userProfileId, roles: req.auth.roles },
+      req.body,
+    );
+
+    res.status(201).json({
+      message: 'Registro de bienestar guardado.',
+      data: log,
+    });
+  });
+
+  listPatientWellnessLogs = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    if (!req.auth) {
+      throw new HttpError(401, 'No se pudo validar la sesión del usuario.');
+    }
+
+    const patientId = Array.isArray(req.params.patientId) ? req.params.patientId[0] : req.params.patientId;
+    const parsedQuery = listWellnessLogsQuerySchema.safeParse(req.query);
+    if (!parsedQuery.success) {
+      throw new HttpError(400, 'Parámetros de consulta no válidos.');
+    }
+
+    const logs = await this.patientService.listPatientWellnessLogs(
+      { userProfileId: req.auth.userProfileId, roles: req.auth.roles },
+      patientId,
+      parsedQuery.data,
+    );
+
+    res.status(200).json({ data: logs });
   });
 }

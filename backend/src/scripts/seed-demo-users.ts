@@ -202,12 +202,73 @@ async function ensureDemoPatients(
   await linkDemoPatientAccounts(patientService, userRepository);
 
   const ownedPatients = await patientRepository.findManyByOwner(medicoProfile.id);
+  const mariaPatient = ownedPatients.find((patient) => patient.fullName === 'María José García');
+
+  if (mariaPatient) {
+    await seedMariaWellnessLogs(patientRepository, mariaPatient.id, demoPatients[0].menstrualCycle);
+  }
+
   for (const patient of ownedPatients) {
     if (patient.fullName !== 'María José García') {
       await patientRepository.delete(patient.id);
       console.log(`Removed extra demo patient: ${patient.fullName}`);
     }
   }
+}
+
+async function seedMariaWellnessLogs(
+  patientRepository: PatientRepository,
+  patientId: string,
+  menstrualCycle: { lastPeriod: string; cycleLength: number },
+): Promise<void> {
+  const existing = await patientRepository.findWellnessLogsByPatientId(patientId, 30);
+
+  if (existing.length >= 14) {
+    return;
+  }
+
+  const lastPeriod = new Date(`${menstrualCycle.lastPeriod}T12:00:00`);
+  const demoPattern = [
+    { sleepHours: 7.5, sleepQuality: 'good' as const, wellbeingScore: 8, emotionalState: 'balanced' as const, stressLevel: 4, cycleSymptoms: '' },
+    { sleepHours: 6.5, sleepQuality: 'fair' as const, wellbeingScore: 6, emotionalState: 'low' as const, stressLevel: 6, cycleSymptoms: 'fatiga' },
+    { sleepHours: 7, sleepQuality: 'good' as const, wellbeingScore: 7, emotionalState: 'balanced' as const, stressLevel: 5, cycleSymptoms: '' },
+    { sleepHours: 8, sleepQuality: 'excellent' as const, wellbeingScore: 9, emotionalState: 'elevated' as const, stressLevel: 3, cycleSymptoms: '' },
+    { sleepHours: 7.2, sleepQuality: 'good' as const, wellbeingScore: 7, emotionalState: 'balanced' as const, stressLevel: 4, cycleSymptoms: 'hinchazón leve' },
+    { sleepHours: 6.8, sleepQuality: 'fair' as const, wellbeingScore: 6, emotionalState: 'balanced' as const, stressLevel: 5, cycleSymptoms: '' },
+    { sleepHours: 7.4, sleepQuality: 'good' as const, wellbeingScore: 8, emotionalState: 'balanced' as const, stressLevel: 4, cycleSymptoms: '' },
+    { sleepHours: 5.5, sleepQuality: 'poor' as const, wellbeingScore: 5, emotionalState: 'low' as const, stressLevel: 7, cycleSymptoms: 'cólicos leves' },
+    { sleepHours: 7, sleepQuality: 'good' as const, wellbeingScore: 7, emotionalState: 'balanced' as const, stressLevel: 4, cycleSymptoms: '' },
+    { sleepHours: 7.8, sleepQuality: 'good' as const, wellbeingScore: 8, emotionalState: 'balanced' as const, stressLevel: 3, cycleSymptoms: '' },
+    { sleepHours: 7.1, sleepQuality: 'good' as const, wellbeingScore: 7, emotionalState: 'balanced' as const, stressLevel: 5, cycleSymptoms: '' },
+    { sleepHours: 6.9, sleepQuality: 'fair' as const, wellbeingScore: 6, emotionalState: 'low' as const, stressLevel: 6, cycleSymptoms: 'irritabilidad' },
+    { sleepHours: 7.6, sleepQuality: 'good' as const, wellbeingScore: 8, emotionalState: 'balanced' as const, stressLevel: 4, cycleSymptoms: '' },
+    { sleepHours: 7.5, sleepQuality: 'good' as const, wellbeingScore: 8, emotionalState: 'balanced' as const, stressLevel: 4, cycleSymptoms: '' },
+  ];
+
+  const today = new Date();
+
+  for (let offset = demoPattern.length - 1; offset >= 0; offset -= 1) {
+    const recordedDate = new Date(today);
+    recordedDate.setDate(today.getDate() - offset);
+    const recordedAt = recordedDate.toISOString().slice(0, 10);
+    const pattern = demoPattern[demoPattern.length - 1 - offset];
+    const diffDays = Math.floor((recordedDate.getTime() - lastPeriod.getTime()) / 86_400_000);
+    const cycleDay = diffDays >= 0 ? (diffDays % menstrualCycle.cycleLength) + 1 : null;
+
+    await patientRepository.upsertWellnessLog(patientId, {
+      recordedAt,
+      sleepHours: pattern.sleepHours,
+      sleepQuality: pattern.sleepQuality,
+      wellbeingScore: pattern.wellbeingScore,
+      emotionalState: pattern.emotionalState,
+      cycleDay,
+      cycleSymptoms: pattern.cycleSymptoms,
+      stressLevel: pattern.stressLevel,
+      notes: offset === 0 ? 'Registro demo del día actual.' : '',
+    });
+  }
+
+  console.log('Seeded demo wellness logs for María José García.');
 }
 
 async function linkDemoPatientAccounts(

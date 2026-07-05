@@ -3,7 +3,7 @@ import { PatientsController } from '../controllers/patients.controller';
 import { authenticateRequest } from '../middleware/auth.middleware';
 import { authorizeRoles, createRateLimiter } from '../middleware/security.middleware';
 import { validateBody } from '../middleware/validate.middleware';
-import { addHistoryEntrySchema, createPatientSchema, updateConsentSchema, updatePatientSchema, updateSelfPatientSchema } from '../dto/patient.dto';
+import { addHistoryEntrySchema, createPatientSchema, updateConsentSchema, updatePatientSchema, updateSelfPatientSchema, wellnessLogSchema } from '../dto/patient.dto';
 import { patientService } from '../container';
 
 const patientsController = new PatientsController(patientService);
@@ -16,7 +16,15 @@ patientsRouter.get('/me', authorizeRoles('paciente'), patientsController.me);
 patientsRouter.patch('/me', authorizeRoles('paciente'), validateBody(updateSelfPatientSchema), patientsController.updateMe);
 patientsRouter.patch('/me/consent', authorizeRoles('paciente'), validateBody(updateConsentSchema), patientsController.updateMyConsent);
 patientsRouter.get('/me/export', authorizeRoles('paciente'), patientsController.exportMe);
+patientsRouter.get('/me/wellness-logs', authorizeRoles('paciente'), patientsController.listMyWellnessLogs);
+patientsRouter.post(
+  '/me/wellness-logs',
+  authorizeRoles('paciente'),
+  validateBody(wellnessLogSchema),
+  patientsController.addMyWellnessLog,
+);
 patientsRouter.get('/', patientsController.list);
+patientsRouter.get('/:patientId/wellness-logs', patientsController.listPatientWellnessLogs);
 patientsRouter.get('/:patientId', patientsController.detail);
 patientsRouter.get('/:patientId/twin-summary', patientsController.twinSummary);
 

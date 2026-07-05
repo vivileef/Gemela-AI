@@ -150,7 +150,11 @@ export class ProductivityService {
   }
 
   async updateSettings(context: ProductivityContext, input: UpdateSettingsInput): Promise<UserSettingsDto> {
-    const settings = await this.settingsRepository.upsert(context.userProfileId, input);
+    const { email: _ignoredEmail, ...rest } = input;
+    const settings = await this.settingsRepository.upsert(context.userProfileId, {
+      ...rest,
+      email: context.email,
+    });
     return this.mapSettings(settings);
   }
 

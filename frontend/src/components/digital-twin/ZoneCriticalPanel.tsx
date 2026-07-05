@@ -76,10 +76,6 @@ export function ZoneCriticalPanel({ zone, onClose }: ZoneCriticalPanelProps) {
             ))}
           </ul>
         )}
-
-        <p className="mt-4 text-xs text-[var(--text-muted)]">
-          Datos vinculados: {zone.sourceFields.join(', ')}
-        </p>
       </div>
     </div>
   );

@@ -115,6 +115,20 @@ export interface PatientWellnessProfile {
   biomarkers: PatientBiomarker[];
 }
 
+export interface WellnessLog {
+  id: string;
+  recordedAt: string;
+  sleepHours: number;
+  sleepQuality: SleepQuality;
+  wellbeingScore: number;
+  emotionalState: EmotionalState;
+  cycleDay: number | null;
+  cycleSymptoms: string;
+  stressLevel: number | null;
+  notes: string;
+  createdAt: string;
+}
+
 export const DEFAULT_WELLNESS_PROFILE: PatientWellnessProfile = {
   sleepHours: 7,
   sleepQuality: 'good',

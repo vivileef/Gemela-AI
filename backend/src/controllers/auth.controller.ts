@@ -60,4 +60,24 @@ export class AuthController {
       message: 'Correo de verificación reenviado.',
     });
   });
+
+  forgotPassword = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    await this.authService.requestPasswordReset(req.body);
+
+    res.status(200).json({
+      message: 'Si el correo existe, recibirás instrucciones para restablecer tu contraseña.',
+    });
+  });
+
+  changePassword = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    if (!req.auth) {
+      throw new HttpError(401, 'No se pudo obtener el contexto de autenticación.');
+    }
+
+    await this.authService.changePassword(req.auth.supabaseUserId, req.auth.email, req.body);
+
+    res.status(200).json({
+      message: 'Contraseña actualizada correctamente.',
+    });
+  });
 }

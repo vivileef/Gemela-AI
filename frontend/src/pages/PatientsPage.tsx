@@ -7,11 +7,14 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
+import { SegmentTabs } from '@/components/ui/SegmentTabs';
 import { Skeleton, StatCardSkeleton } from '@/components/ui/Skeleton';
 import { formatDate } from '@/lib/utils';
 import { PatientTwinExplorer } from '@/components/digital-twin';
 import { WellnessFormFields } from '@/components/wellness/WellnessFormFields';
+import { WellnessHistorySection } from '@/components/wellness/WellnessHistorySection';
 import { WellnessPanel } from '@/components/wellness/WellnessPanel';
+import { useI18n } from '@/hooks/useI18n';
 import { PATIENTS_CHANGED_EVENT, patientsService } from '@/services/patients.service';
 import type { HistoryCategory, Patient, PatientRiskLevel, PatientStatus, PatientWellnessProfile } from '@/types';
 import { DEFAULT_WELLNESS_PROFILE } from '@/types';
@@ -76,14 +79,6 @@ function splitItems(value: string): string[] {
     .filter(Boolean);
 }
 
-function riskLabel(level: PatientRiskLevel): string {
-  return { low: 'Bajo', medium: 'Moderado', high: 'Alto' }[level];
-}
-
-function statusLabel(status: PatientStatus): string {
-  return { stable: 'Estable', monitoring: 'En monitoreo', attention: 'Requiere atención' }[status];
-}
-
 function riskVariant(level: PatientRiskLevel) {
   return { low: 'success' as const, medium: 'warning' as const, high: 'danger' as const }[level];
 }
@@ -93,6 +88,20 @@ function statusVariant(status: PatientStatus) {
 }
 
 export function PatientsPage() {
+  const { t } = useI18n();
+
+  const riskLabel = (level: PatientRiskLevel) =>
+    ({ low: t('risk.low'), medium: t('risk.medium'), high: t('risk.high') })[level];
+
+  const statusLabel = (status: PatientStatus) =>
+    ({
+      stable: t('patientStatus.stable'),
+      monitoring: t('patientStatus.monitoring'),
+      attention: t('patientStatus.attention'),
+    })[status];
+
+  const historyCategoryLabel = (category: HistoryCategory) => t(`history.${category}`);
+
   const [patients, setPatients] = useState<Patient[]>([]);
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
   const [patientForm, setPatientForm] = useState<PatientFormState>(emptyPatientForm);
@@ -105,6 +114,7 @@ export function PatientsPage() {
   const [showPatientModal, setShowPatientModal] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [isNewPatient, setIsNewPatient] = useState(false);
+  const [detailTab, setDetailTab] = useState<'overview' | 'twin' | 'wellness' | 'history'>('overview');
 
   useEffect(() => {
     void loadPatients();
@@ -176,7 +186,7 @@ export function PatientsPage() {
         setSelectedPatientId(data[0].id);
       }
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'No fue posible cargar los pacientes.');
+      setError(loadError instanceof Error ? loadError.message : t('patients.loadError'));
     } finally {
       if (showLoading) setIsLoading(false);
     }
@@ -217,7 +227,7 @@ export function PatientsPage() {
       setSelectedPatientId(savedPatient.id);
       setShowPatientModal(false);
     } catch (saveError) {
-      setActionError(saveError instanceof Error ? saveError.message : 'No fue posible guardar el paciente.');
+      setActionError(saveError instanceof Error ? saveError.message : t('patients.saveError'));
     } finally {
       setIsSaving(false);
     }
@@ -236,7 +246,7 @@ export function PatientsPage() {
       setPatientForm(emptyPatientForm());
       setShowPatientModal(false);
     } catch (deleteError) {
-      setActionError(deleteError instanceof Error ? deleteError.message : 'No fue posible eliminar el paciente.');
+      setActionError(deleteError instanceof Error ? deleteError.message : t('patients.deleteError'));
     }
   }
 
@@ -254,28 +264,28 @@ export function PatientsPage() {
       setHistoryForm(emptyHistoryForm());
       setShowHistoryModal(false);
     } catch (historyError) {
-      setActionError(historyError instanceof Error ? historyError.message : 'No fue posible registrar el historial.');
+      setActionError(historyError instanceof Error ? historyError.message : t('patients.historyError'));
     } finally {
       setIsHistorySaving(false);
     }
   }
 
   return (
-    <AppLayout>
+    <AppLayout title={t('page.patients')}>
       <PageErrorBanner error={error ?? actionError} onRetry={() => void loadPatients()} />
 
       <div className="mb-4 flex flex-wrap gap-2">
         <Button size="sm" onClick={openNewPatientModal}>
           <Plus className="h-4 w-4" />
-          Nuevo paciente
+          {t('patients.newPatient')}
         </Button>
         {selectedPatient && (
           <>
             <Button size="sm" variant="secondary" onClick={openEditPatientModal}>
-              Editar paciente
+              {t('patients.editPatient')}
             </Button>
             <Button size="sm" variant="outline" onClick={openHistoryModal}>
-              Registrar historial
+              {t('patients.registerHistory')}
             </Button>
           </>
         )}
@@ -294,7 +304,7 @@ export function PatientsPage() {
             <Card>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-[var(--text-muted)]">Pacientes</p>
+                  <p className="text-sm text-[var(--text-muted)]">{t('dashboard.patients')}</p>
                   <p className="mt-1 text-2xl font-semibold text-[var(--text)]">{metrics.total}</p>
                 </div>
                 <Users className="h-5 w-5 text-primary-500" />
@@ -302,19 +312,19 @@ export function PatientsPage() {
             </Card>
             <Card>
               <div>
-                <p className="text-sm text-[var(--text-muted)]">IMC promedio</p>
+                <p className="text-sm text-[var(--text-muted)]">{t('patients.avgBmi')}</p>
                 <p className="mt-1 text-2xl font-semibold text-[var(--text)]">{metrics.avgBmi.toFixed(1)}</p>
               </div>
             </Card>
             <Card>
               <div>
-                <p className="text-sm text-[var(--text-muted)]">Historiales</p>
+                <p className="text-sm text-[var(--text-muted)]">{t('patients.histories')}</p>
                 <p className="mt-1 text-2xl font-semibold text-[var(--text)]">{metrics.historyEntries}</p>
               </div>
             </Card>
             <Card>
               <div>
-                <p className="text-sm text-[var(--text-muted)]">Riesgo alto</p>
+                <p className="text-sm text-[var(--text-muted)]">{t('patients.highRisk')}</p>
                 <p className="mt-1 text-2xl font-semibold text-[var(--text)]">{metrics.highRisk}</p>
               </div>
             </Card>
@@ -324,7 +334,7 @@ export function PatientsPage() {
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
         <Card padding="lg" className="h-fit">
-          <CardHeader title="Registro de pacientes" subtitle="Selecciona una paciente." />
+          <CardHeader title={t('patients.registry')} subtitle={t('patients.registrySub')} />
           <div className="space-y-3">
             {isLoading ? (
               Array.from({ length: 4 }).map((_, index) => (
@@ -346,7 +356,7 @@ export function PatientsPage() {
                     <div>
                       <p className="font-medium text-[var(--text)]">{patient.fullName}</p>
                       <p className="mt-0.5 text-sm text-[var(--text-muted)]">
-                        {patient.age} años · IMC {patient.bmi.toFixed(1)}
+                        {patient.age} {t('patients.years')} · {t('patients.bmiLabel')} {patient.bmi.toFixed(1)}
                       </p>
                     </div>
                     <Badge variant={riskVariant(patient.riskLevel)}>{riskLabel(patient.riskLevel)}</Badge>
@@ -358,85 +368,102 @@ export function PatientsPage() {
                 </button>
               ))
             ) : (
-              <p className="text-sm text-[var(--text-muted)]">No hay pacientes registrados.</p>
+              <p className="text-sm text-[var(--text-muted)]">{t('patients.noPatients')}</p>
             )}
           </div>
         </Card>
 
         {selectedPatient ? (
-          <div className="space-y-6">
-            <WellnessPanel
-              profile={selectedPatient.wellnessProfile ?? DEFAULT_WELLNESS_PROFILE}
-              menstrualCycle={selectedPatient.menstrualCycle}
+          <div className="space-y-4">
+            <SegmentTabs
+              tabs={[
+                { id: 'overview', label: t('tabs.overview') },
+                { id: 'twin', label: t('tabs.twin') },
+                { id: 'wellness', label: t('tabs.wellness') },
+                { id: 'history', label: t('tabs.history') },
+              ]}
+              activeId={detailTab}
+              onChange={(id) => setDetailTab(id as typeof detailTab)}
             />
 
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-            <Card padding="lg" className="overflow-hidden">
-              <CardHeader
-                title="Gemela digital"
-                subtitle="Explora las zonas críticas. Los datos clínicos están a la derecha."
+            {detailTab === 'overview' && (
+              <WellnessPanel
+                profile={selectedPatient.wellnessProfile ?? DEFAULT_WELLNESS_PROFILE}
+                menstrualCycle={selectedPatient.menstrualCycle}
               />
-              <PatientTwinExplorer patient={selectedPatient} size="lg" embedded />
-            </Card>
+            )}
 
-            <Card padding="lg" className="overflow-hidden">
-              <CardHeader
-                title="Historial médico"
-                subtitle="Consultas, laboratorios, tratamientos u observaciones."
+            {detailTab === 'twin' && (
+              <Card padding="lg" className="overflow-hidden">
+                <CardHeader title={t('patients.digitalTwin')} subtitle={t('patients.digitalTwinSub')} />
+                <PatientTwinExplorer patient={selectedPatient} size="lg" embedded />
+              </Card>
+            )}
+
+            {detailTab === 'wellness' && (
+              <WellnessHistorySection
+                patientId={selectedPatient.id}
+                readonly
+                defaultProfile={selectedPatient.wellnessProfile ?? DEFAULT_WELLNESS_PROFILE}
               />
-              <div className="max-h-[min(72vh,640px)] space-y-3 overflow-y-auto pr-1">
-                {selectedPatient.history.map((entry) => (
-                  <div key={entry.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="info">{entry.category}</Badge>
-                      <span className="text-xs text-[var(--text-muted)]">{formatDate(entry.date)}</span>
+            )}
+
+            {detailTab === 'history' && (
+              <Card padding="lg" className="overflow-hidden">
+                <CardHeader title={t('patients.medicalHistory')} subtitle={t('patients.medicalHistorySub')} />
+                <div className="max-h-[min(60vh,520px)] space-y-3 overflow-y-auto pr-1">
+                  {selectedPatient.history.map((entry) => (
+                    <div key={entry.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="info">{historyCategoryLabel(entry.category)}</Badge>
+                        <span className="text-xs text-[var(--text-muted)]">{formatDate(entry.date)}</span>
+                      </div>
+                      <p className="mt-2 font-medium text-[var(--text)]">{entry.title}</p>
+                      <p className="mt-1 text-sm text-[var(--text-muted)]">{entry.notes}</p>
                     </div>
-                    <p className="mt-2 font-medium text-[var(--text)]">{entry.title}</p>
-                    <p className="mt-1 text-sm text-[var(--text-muted)]">{entry.notes}</p>
-                  </div>
-                ))}
-                {!selectedPatient.history.length && (
-                  <p className="text-sm text-[var(--text-muted)]">Sin entradas de historial.</p>
-                )}
-              </div>
-            </Card>
-          </div>
+                  ))}
+                  {!selectedPatient.history.length && (
+                    <p className="text-sm text-[var(--text-muted)]">{t('patients.noHistory')}</p>
+                  )}
+                </div>
+              </Card>
+            )}
           </div>
         ) : (
           <Card padding="lg">
-            <CardHeader title="Sin paciente seleccionada" subtitle="Elige una paciente de la lista o crea una nueva." />
+            <CardHeader title={t('patients.noSelection')} subtitle={t('patients.noSelectionSub')} />
           </Card>
         )}
       </div>
 
       <Modal
         open={showPatientModal}
-        title={isNewPatient ? 'Nuevo paciente' : 'Editar paciente'}
+        title={isNewPatient ? t('patients.newPatient') : t('patients.editPatient')}
         onClose={() => setShowPatientModal(false)}
         className="max-w-3xl"
       >
         <form id="patient-form" className="grid grid-cols-1 gap-4 md:grid-cols-2" onSubmit={handleSavePatient}>
-          <Input label="Nombre completo" value={patientForm.fullName} onChange={(e) => setPatientForm({ ...patientForm, fullName: e.target.value })} required />
-          <Input label="Email de contacto" type="email" value={patientForm.contactEmail} onChange={(e) => setPatientForm({ ...patientForm, contactEmail: e.target.value })} placeholder="paciente@email.com" />
-          <Input label="Edad" type="number" min="0" value={patientForm.age} onChange={(e) => setPatientForm({ ...patientForm, age: e.target.value })} required />
-          <Input label="Peso (kg)" type="number" min="0" step="0.1" value={patientForm.weightKg} onChange={(e) => setPatientForm({ ...patientForm, weightKg: e.target.value })} required />
-          <Input label="Altura (cm)" type="number" min="0" step="0.1" value={patientForm.heightCm} onChange={(e) => setPatientForm({ ...patientForm, heightCm: e.target.value })} required />
-          <Input label="Presión arterial" value={patientForm.bloodPressure} onChange={(e) => setPatientForm({ ...patientForm, bloodPressure: e.target.value })} placeholder="118/76 mmHg" required />
-          <Input label="Última menstruación" type="date" value={patientForm.lastPeriod} onChange={(e) => setPatientForm({ ...patientForm, lastPeriod: e.target.value })} />
-          <Input label="Ciclo menstrual" type="number" min="0" value={patientForm.cycleLength} onChange={(e) => setPatientForm({ ...patientForm, cycleLength: e.target.value })} required />
-          <Input label="Embarazos" type="number" min="0" value={patientForm.pregnancies} onChange={(e) => setPatientForm({ ...patientForm, pregnancies: e.target.value })} required />
+          <Input label={t('form.fullName')} value={patientForm.fullName} onChange={(e) => setPatientForm({ ...patientForm, fullName: e.target.value })} required />
+          <Input label={t('form.contactEmail')} type="email" value={patientForm.contactEmail} onChange={(e) => setPatientForm({ ...patientForm, contactEmail: e.target.value })} placeholder="paciente@email.com" />
+          <Input label={t('form.age')} type="number" min="0" value={patientForm.age} onChange={(e) => setPatientForm({ ...patientForm, age: e.target.value })} required />
+          <Input label={t('form.weightKg')} type="number" min="0" step="0.1" value={patientForm.weightKg} onChange={(e) => setPatientForm({ ...patientForm, weightKg: e.target.value })} required />
+          <Input label={t('form.heightCm')} type="number" min="0" step="0.1" value={patientForm.heightCm} onChange={(e) => setPatientForm({ ...patientForm, heightCm: e.target.value })} required />
+          <Input label={t('form.bloodPressure')} value={patientForm.bloodPressure} onChange={(e) => setPatientForm({ ...patientForm, bloodPressure: e.target.value })} placeholder="118/76 mmHg" required />
+          <Input label={t('form.lastPeriod')} type="date" value={patientForm.lastPeriod} onChange={(e) => setPatientForm({ ...patientForm, lastPeriod: e.target.value })} />
+          <Input label={t('form.cycleLength')} type="number" min="0" value={patientForm.cycleLength} onChange={(e) => setPatientForm({ ...patientForm, cycleLength: e.target.value })} required />
+          <Input label={t('form.pregnancies')} type="number" min="0" value={patientForm.pregnancies} onChange={(e) => setPatientForm({ ...patientForm, pregnancies: e.target.value })} required />
           <label className="flex items-center gap-3 rounded-xl border border-[var(--border)] px-4 py-3 text-sm text-[var(--text)] md:col-span-2">
             <input type="checkbox" checked={patientForm.regularCycle} onChange={(e) => setPatientForm({ ...patientForm, regularCycle: e.target.checked })} className="h-4 w-4 rounded" />
-            Ciclo menstrual regular
+            {t('form.regularCycle')}
           </label>
           <label className="md:col-span-2">
-            <span className="mb-1.5 block text-sm font-medium text-[var(--text-muted)]">Historial médico resumido</span>
+            <span className="mb-1.5 block text-sm font-medium text-[var(--text-muted)]">{t('form.medicalHistorySummary')}</span>
             <textarea value={patientForm.medicalHistorySummary} onChange={(e) => setPatientForm({ ...patientForm, medicalHistorySummary: e.target.value })} rows={3} className={fieldClass} placeholder="Antecedentes relevantes, observaciones y seguimiento clínico" />
           </label>
-          <Input label="Medicamentos" className="md:col-span-2" value={patientForm.medications} onChange={(e) => setPatientForm({ ...patientForm, medications: e.target.value })} placeholder="Separados por coma" />
-          <Input label="Alergias" className="md:col-span-2" value={patientForm.allergies} onChange={(e) => setPatientForm({ ...patientForm, allergies: e.target.value })} placeholder="Separadas por coma" />
+          <Input label={t('form.medications')} className="md:col-span-2" value={patientForm.medications} onChange={(e) => setPatientForm({ ...patientForm, medications: e.target.value })} placeholder={t('form.separatedByComma')} />
+          <Input label={t('form.allergies')} className="md:col-span-2" value={patientForm.allergies} onChange={(e) => setPatientForm({ ...patientForm, allergies: e.target.value })} placeholder={t('form.separatedByCommaF')} />
           <label className="md:col-span-2">
-            <span className="mb-1.5 block text-sm font-medium text-[var(--text-muted)]">Observaciones</span>
+            <span className="mb-1.5 block text-sm font-medium text-[var(--text-muted)]">{t('form.observations')}</span>
             <textarea value={patientForm.observations} onChange={(e) => setPatientForm({ ...patientForm, observations: e.target.value })} rows={3} className={fieldClass} placeholder="Recomendaciones preventivas y notas de seguimiento" />
           </label>
           <WellnessFormFields
@@ -448,46 +475,46 @@ export function PatientsPage() {
           {!isNewPatient && selectedPatient && (
             <Button type="button" variant="ghost" className="text-red-500" onClick={() => void handleDeletePatient()}>
               <Trash2 className="h-4 w-4" />
-              Eliminar paciente
+              {t('patients.deletePatient')}
             </Button>
           )}
           <div className="ml-auto flex gap-2">
             {!isNewPatient && (
               <Button type="button" variant="outline" onClick={() => setPatientForm(emptyPatientForm())}>
-                Limpiar formulario
+                {t('patients.clearForm')}
               </Button>
             )}
-            <Button variant="ghost" onClick={() => setShowPatientModal(false)}>Cancelar</Button>
+            <Button variant="ghost" onClick={() => setShowPatientModal(false)}>{t('cancel')}</Button>
             <Button type="submit" form="patient-form" isLoading={isSaving}>
-              {isNewPatient ? 'Crear paciente' : 'Guardar cambios'}
+              {isNewPatient ? t('patients.createPatient') : t('patients.saveChanges')}
             </Button>
           </div>
         </div>
       </Modal>
 
-      <Modal open={showHistoryModal} title="Registrar historial" onClose={() => setShowHistoryModal(false)} className="max-w-xl">
+      <Modal open={showHistoryModal} title={t('patients.registerHistory')} onClose={() => setShowHistoryModal(false)} className="max-w-xl">
         <form id="history-form" className="space-y-4" onSubmit={handleAddHistory}>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Input label="Fecha" type="date" value={historyForm.date} onChange={(e) => setHistoryForm({ ...historyForm, date: e.target.value })} />
+            <Input label={t('form.date')} type="date" value={historyForm.date} onChange={(e) => setHistoryForm({ ...historyForm, date: e.target.value })} />
             <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-[var(--text-muted)]">Categoría</span>
+              <span className="text-sm font-medium text-[var(--text-muted)]">{t('form.category')}</span>
               <select value={historyForm.category} onChange={(e) => setHistoryForm({ ...historyForm, category: e.target.value as HistoryCategory })} className={fieldClass}>
-                <option value="consulta">Consulta</option>
-                <option value="laboratorio">Laboratorio</option>
-                <option value="tratamiento">Tratamiento</option>
-                <option value="observacion">Observación</option>
+                <option value="consulta">{t('history.consulta')}</option>
+                <option value="laboratorio">{t('history.laboratorio')}</option>
+                <option value="tratamiento">{t('history.tratamiento')}</option>
+                <option value="observacion">{t('history.observacion')}</option>
               </select>
             </label>
           </div>
-          <Input label="Título" value={historyForm.title} onChange={(e) => setHistoryForm({ ...historyForm, title: e.target.value })} required />
+          <Input label={t('form.title')} value={historyForm.title} onChange={(e) => setHistoryForm({ ...historyForm, title: e.target.value })} required />
           <label>
-            <span className="mb-1.5 block text-sm font-medium text-[var(--text-muted)]">Notas</span>
+            <span className="mb-1.5 block text-sm font-medium text-[var(--text-muted)]">{t('form.notes')}</span>
             <textarea value={historyForm.notes} onChange={(e) => setHistoryForm({ ...historyForm, notes: e.target.value })} rows={4} className={fieldClass} />
           </label>
         </form>
         <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setShowHistoryModal(false)}>Cancelar</Button>
-          <Button type="submit" form="history-form" isLoading={isHistorySaving}>Registrar historial</Button>
+          <Button variant="ghost" onClick={() => setShowHistoryModal(false)}>{t('cancel')}</Button>
+          <Button type="submit" form="history-form" isLoading={isHistorySaving}>{t('patients.registerHistory')}</Button>
         </div>
       </Modal>
     </AppLayout>

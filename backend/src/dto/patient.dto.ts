@@ -118,6 +118,42 @@ export type UpdateConsentInput = z.infer<typeof updateConsentSchema>;
 export const recordExportFormatSchema = z.enum(['json', 'pdf', 'xlsx']);
 export type RecordExportFormat = z.infer<typeof recordExportFormatSchema>;
 
+export const wellnessLogSchema = z.object({
+  recordedAt: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  sleepHours: z.number().min(0).max(24),
+  sleepQuality: z.enum(['poor', 'fair', 'good', 'excellent']),
+  wellbeingScore: z.number().int().min(1).max(10),
+  emotionalState: z.enum(['low', 'balanced', 'elevated']),
+  cycleDay: z.number().int().min(1).max(45).optional().nullable(),
+  cycleSymptoms: z.string().optional().default(''),
+  stressLevel: z.number().int().min(1).max(10).optional().nullable(),
+  notes: z.string().optional().default(''),
+});
+
+export const listWellnessLogsQuerySchema = z.object({
+  days: z.coerce.number().int().min(7).max(90).optional().default(30),
+});
+
+export type CreateWellnessLogInput = z.infer<typeof wellnessLogSchema>;
+export type ListWellnessLogsQuery = z.infer<typeof listWellnessLogsQuerySchema>;
+
+export interface WellnessLogDto {
+  id: string;
+  recordedAt: string;
+  sleepHours: number;
+  sleepQuality: 'poor' | 'fair' | 'good' | 'excellent';
+  wellbeingScore: number;
+  emotionalState: 'low' | 'balanced' | 'elevated';
+  cycleDay: number | null;
+  cycleSymptoms: string;
+  stressLevel: number | null;
+  notes: string;
+  createdAt: string;
+}
+
 export const CURRENT_CONSENT_VERSION = '1.0';
 
 export interface CareTeamMemberDto {

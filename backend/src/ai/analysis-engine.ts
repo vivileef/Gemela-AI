@@ -1,4 +1,14 @@
 import type { AiAnalysisResultDto, PatientAiInput } from '../dto/ai.dto';
+import {
+  buildWellnessRecommendations,
+  buildWellnessRiskFactors,
+  buildWellnessLogRecommendations,
+  buildWellnessLogRiskFactors,
+  calculateWellnessScoreAdjustment,
+  calculateWellnessLogScoreAdjustment,
+  mapWellnessLogsToTrendPoints,
+  normalizeWellnessProfile,
+} from '../lib/wellness-insights';
 
 function calculateBmi(patient: PatientAiInput): number {
   const providedBmi = patient.bmi;
@@ -13,6 +23,8 @@ function calculateBmi(patient: PatientAiInput): number {
 
 function calculateHealthScore(patient: PatientAiInput, bmi: number): number {
   let score = 90;
+  const wellness = normalizeWellnessProfile(patient.wellnessProfile);
+  const logTrends = mapWellnessLogsToTrendPoints(patient.wellnessLogs ?? []);
 
   if (bmi >= 30) score -= 18;
   else if (bmi >= 25) score -= 10;
@@ -23,6 +35,9 @@ function calculateHealthScore(patient: PatientAiInput, bmi: number): number {
   if (patient.allergies.length >= 2) score -= 3;
   if (patient.pregnancies >= 2) score -= 2;
 
+  score += calculateWellnessScoreAdjustment(wellness);
+  score += calculateWellnessLogScoreAdjustment(logTrends);
+
   return Math.max(50, Math.min(96, score));
 }
 
@@ -31,6 +46,8 @@ export function buildAnalysis(
   provider: AiAnalysisResultDto['provider'],
 ): AiAnalysisResultDto {
   const bmi = calculateBmi(patient);
+  const wellness = normalizeWellnessProfile(patient.wellnessProfile);
+  const logTrends = mapWellnessLogsToTrendPoints(patient.wellnessLogs ?? []);
   const healthScore = calculateHealthScore(patient, bmi);
   const riskFactors = [
     bmi >= 30
@@ -44,12 +61,16 @@ export function buildAnalysis(
     patient.age >= 40
       ? 'Edad mayor de 40 años, reforzar controles preventivos.'
       : 'Sin factor de edad relevante en este análisis.',
+    ...buildWellnessRiskFactors(wellness),
+    ...buildWellnessLogRiskFactors(logTrends),
   ];
 
   const recommendations = [
     'Mantener controles periódicos y registrar cambios relevantes de síntomas.',
     'Sostener hábitos de descanso, hidratación y actividad física moderada.',
     'Revisar presión arterial, IMC y ciclo menstrual en cada control preventivo.',
+    ...buildWellnessRecommendations(wellness),
+    ...buildWellnessLogRecommendations(logTrends),
   ];
 
   if (bmi >= 25) {

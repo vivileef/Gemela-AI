@@ -1,6 +1,6 @@
 import PDFDocument from 'pdfkit';
 import ExcelJS from 'exceljs';
-import type { CareTeamMemberDto, PatientDto } from '../dto/patient.dto';
+import type { CareTeamMemberDto, PatientDto, WellnessLogDto } from '../dto/patient.dto';
 
 export interface ExportableReportSummary {
   id: string;
@@ -15,6 +15,7 @@ export interface ExportableMedicalRecord {
   healthDataConsent: boolean;
   healthDataConsentAt: string | null;
   healthDataConsentVersion: string;
+  wellnessLogs: WellnessLogDto[];
   reports: ExportableReportSummary[];
   exportedAt: string;
 }
@@ -119,6 +120,49 @@ export async function buildRecordPdf(record: ExportableMedicalRecord): Promise<B
     doc.text('Observaciones:');
     doc.text(patient.observations || 'Sin observaciones', { width: 500 });
 
+    const wellness = patient.wellnessProfile;
+    doc.moveDown(0.5);
+    doc.fontSize(12).fillColor('#111827').text('Bienestar integral');
+    doc.fontSize(11).fillColor('#374151');
+    doc.text(`Sueño: ${wellness.sleepHours} h (${wellness.sleepQuality})`);
+    doc.text(`Bienestar general: ${wellness.wellbeingScore}/10`);
+    doc.text(`Estado emocional: ${wellness.emotionalState}`);
+    if (wellness.hormonalHealth) {
+      doc.text('Salud hormonal:');
+      doc.text(wellness.hormonalHealth, { width: 500 });
+    }
+    if (wellness.preventionPlan) {
+      doc.text('Plan de prevención:');
+      doc.text(wellness.preventionPlan, { width: 500 });
+    }
+    if (wellness.biomarkers.length) {
+      doc.text('Biomarcadores:');
+      wellness.biomarkers.forEach((marker) => {
+        doc.text(
+          `• ${marker.label}: ${marker.value}${marker.unit ? ` ${marker.unit}` : ''}${marker.measuredAt ? ` (${marker.measuredAt})` : ''}`,
+        );
+      });
+    }
+
+    doc.moveDown(0.5);
+    doc.fontSize(12).fillColor('#111827').text('Historial de bienestar (30 días)');
+    doc.fontSize(11).fillColor('#374151');
+    if (record.wellnessLogs.length) {
+      record.wellnessLogs.forEach((log) => {
+        doc.text(
+          `• ${log.recordedAt}: sueño ${log.sleepHours}h, bienestar ${log.wellbeingScore}/10` +
+            `${log.stressLevel !== null ? `, estrés ${log.stressLevel}/10` : ''}` +
+            `${log.cycleDay ? `, día ciclo ${log.cycleDay}` : ''}` +
+            `${log.cycleSymptoms ? `, síntomas: ${log.cycleSymptoms}` : ''}`,
+        );
+        if (log.notes) {
+          doc.text(`  Notas: ${log.notes}`, { width: 480 });
+        }
+      });
+    } else {
+      doc.text('Sin registros diarios de bienestar.');
+    }
+
     doc.moveDown(0.5);
     doc.fontSize(12).fillColor('#111827').text('Historial médico');
     doc.fontSize(11).fillColor('#374151');
@@ -186,6 +230,57 @@ export async function buildRecordXlsx(record: ExportableMedicalRecord): Promise<
 
   profileRows.forEach((row) => profileSheet.addRow(row));
   profileSheet.getRow(1).font = { bold: true };
+
+  const wellnessSheet = workbook.addWorksheet('Bienestar');
+  wellnessSheet.columns = [
+    { header: 'Campo', key: 'field', width: 28 },
+    { header: 'Valor', key: 'value', width: 80 },
+  ];
+
+  const wellnessRows = [
+    { field: 'Horas de sueño', value: String(patient.wellnessProfile.sleepHours) },
+    { field: 'Calidad del sueño', value: patient.wellnessProfile.sleepQuality },
+    { field: 'Bienestar general', value: `${patient.wellnessProfile.wellbeingScore}/10` },
+    { field: 'Estado emocional', value: patient.wellnessProfile.emotionalState },
+    { field: 'Salud hormonal', value: patient.wellnessProfile.hormonalHealth || 'Sin registro' },
+    { field: 'Plan de prevención', value: patient.wellnessProfile.preventionPlan || 'Sin registro' },
+  ];
+
+  wellnessRows.forEach((row) => wellnessSheet.addRow(row));
+  patient.wellnessProfile.biomarkers.forEach((marker, index) => {
+    wellnessSheet.addRow({
+      field: `Biomarcador ${index + 1}`,
+      value: `${marker.label}: ${marker.value}${marker.unit ? ` ${marker.unit}` : ''}${marker.measuredAt ? ` (${marker.measuredAt})` : ''}`,
+    });
+  });
+  wellnessSheet.getRow(1).font = { bold: true };
+
+  const wellnessHistorySheet = workbook.addWorksheet('Bienestar historial');
+  wellnessHistorySheet.columns = [
+    { header: 'Fecha', key: 'recordedAt', width: 14 },
+    { header: 'Sueño (h)', key: 'sleepHours', width: 10 },
+    { header: 'Calidad sueño', key: 'sleepQuality', width: 14 },
+    { header: 'Bienestar', key: 'wellbeingScore', width: 10 },
+    { header: 'Estado emocional', key: 'emotionalState', width: 16 },
+    { header: 'Día ciclo', key: 'cycleDay', width: 10 },
+    { header: 'Síntomas ciclo', key: 'cycleSymptoms', width: 24 },
+    { header: 'Estrés', key: 'stressLevel', width: 8 },
+    { header: 'Notas', key: 'notes', width: 40 },
+  ];
+  record.wellnessLogs.forEach((log) => {
+    wellnessHistorySheet.addRow({
+      recordedAt: log.recordedAt,
+      sleepHours: log.sleepHours,
+      sleepQuality: log.sleepQuality,
+      wellbeingScore: log.wellbeingScore,
+      emotionalState: log.emotionalState,
+      cycleDay: log.cycleDay ?? '',
+      cycleSymptoms: log.cycleSymptoms,
+      stressLevel: log.stressLevel ?? '',
+      notes: log.notes,
+    });
+  });
+  wellnessHistorySheet.getRow(1).font = { bold: true };
 
   const historySheet = workbook.addWorksheet('Historial');
   historySheet.columns = [

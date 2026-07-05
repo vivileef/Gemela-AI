@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { MedicalHistoryRecord, PatientRecord } from './db.types';
-import type { AddHistoryEntryInput, CreatePatientInput, UpdatePatientInput } from '../dto/patient.dto';
+import type { MedicalHistoryRecord, PatientRecord, WellnessLogRecord } from './db.types';
+import type { AddHistoryEntryInput, CreatePatientInput, CreateWellnessLogInput, UpdatePatientInput } from '../dto/patient.dto';
 import { DEFAULT_WELLNESS_PROFILE, wellnessProfileSchema } from '../dto/patient.dto';
 import type { WellnessProfileRecord } from './db.types';
 
@@ -41,6 +41,21 @@ type HistoryRow = {
   date: string;
   category: string;
   title: string;
+  notes: string;
+  created_at: string;
+};
+
+type WellnessLogRow = {
+  id: string;
+  patient_id: string;
+  recorded_at: string;
+  sleep_hours: number;
+  sleep_quality: string;
+  wellbeing_score: number;
+  emotional_state: string;
+  cycle_day: number | null;
+  cycle_symptoms: string;
+  stress_level: number | null;
   notes: string;
   created_at: string;
 };
@@ -302,6 +317,76 @@ export class PatientRepository {
     }
 
     return this.mapHistoryRow(data as HistoryRow);
+  }
+
+  async findWellnessLogsByPatientId(patientId: string, days = 30): Promise<WellnessLogRecord[]> {
+    const since = new Date();
+    since.setDate(since.getDate() - days);
+    const sinceDate = since.toISOString().slice(0, 10);
+
+    const { data, error } = await this.supabase
+      .from('patient_wellness_logs')
+      .select(
+        'id, patient_id, recorded_at, sleep_hours, sleep_quality, wellbeing_score, emotional_state, cycle_day, cycle_symptoms, stress_level, notes, created_at',
+      )
+      .eq('patient_id', patientId)
+      .gte('recorded_at', sinceDate)
+      .order('recorded_at', { ascending: true });
+
+    if (error) {
+      throw new Error(`No fue posible cargar el historial de bienestar: ${error.message}`);
+    }
+
+    return (data ?? []).map((row) => this.mapWellnessLogRow(row as WellnessLogRow));
+  }
+
+  async upsertWellnessLog(patientId: string, input: CreateWellnessLogInput): Promise<WellnessLogRecord> {
+    const recordedAt = input.recordedAt ?? new Date().toISOString().slice(0, 10);
+
+    const { data, error } = await this.supabase
+      .from('patient_wellness_logs')
+      .upsert(
+        {
+          patient_id: patientId,
+          recorded_at: recordedAt,
+          sleep_hours: input.sleepHours,
+          sleep_quality: input.sleepQuality,
+          wellbeing_score: input.wellbeingScore,
+          emotional_state: input.emotionalState,
+          cycle_day: input.cycleDay ?? null,
+          cycle_symptoms: input.cycleSymptoms ?? '',
+          stress_level: input.stressLevel ?? null,
+          notes: input.notes ?? '',
+        },
+        { onConflict: 'patient_id,recorded_at' },
+      )
+      .select(
+        'id, patient_id, recorded_at, sleep_hours, sleep_quality, wellbeing_score, emotional_state, cycle_day, cycle_symptoms, stress_level, notes, created_at',
+      )
+      .single();
+
+    if (error || !data) {
+      throw new Error(`No fue posible registrar el bienestar diario: ${error?.message ?? 'sin datos'}`);
+    }
+
+    return this.mapWellnessLogRow(data as WellnessLogRow);
+  }
+
+  private mapWellnessLogRow(row: WellnessLogRow): WellnessLogRecord {
+    return {
+      id: row.id,
+      patientId: row.patient_id,
+      recordedAt: row.recorded_at,
+      sleepHours: Number(row.sleep_hours),
+      sleepQuality: row.sleep_quality as WellnessLogRecord['sleepQuality'],
+      wellbeingScore: row.wellbeing_score,
+      emotionalState: row.emotional_state as WellnessLogRecord['emotionalState'],
+      cycleDay: row.cycle_day,
+      cycleSymptoms: row.cycle_symptoms,
+      stressLevel: row.stress_level,
+      notes: row.notes,
+      createdAt: new Date(row.created_at),
+    };
   }
 
   private async mapPatientRow(row: PatientRow): Promise<PatientRecord> {

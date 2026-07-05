@@ -86,6 +86,21 @@ export interface WellnessProfileRecord {
   }[];
 }
 
+export interface WellnessLogRecord {
+  id: string;
+  patientId: string;
+  recordedAt: string;
+  sleepHours: number;
+  sleepQuality: 'poor' | 'fair' | 'good' | 'excellent';
+  wellbeingScore: number;
+  emotionalState: 'low' | 'balanced' | 'elevated';
+  cycleDay: number | null;
+  cycleSymptoms: string;
+  stressLevel: number | null;
+  notes: string;
+  createdAt: Date;
+}
+
 export interface PatientRecord {
   id: string;
   ownerUserProfileId: string;

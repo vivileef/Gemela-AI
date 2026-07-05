@@ -80,6 +80,21 @@ export class AuthService {
     });
   }
 
+  async requestPasswordReset(email: string): Promise<void> {
+    await apiFetch<void>('/api/auth/forgot-password', {
+      method: 'POST',
+      body: { email },
+    });
+  }
+
+  async changePassword(currentPassword: string, newPassword: string, token: string): Promise<void> {
+    await apiFetch<void>('/api/auth/change-password', {
+      method: 'POST',
+      token,
+      body: { currentPassword, newPassword },
+    });
+  }
+
   async me(token: string): Promise<User> {
     const data = await apiFetch<AuthUserDto>('/api/auth/me', {
       token,

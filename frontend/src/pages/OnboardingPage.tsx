@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
+import { useI18n } from '@/hooks/useI18n';
+import type { TranslationKey } from '@/lib/i18n';
 import { patientsService } from '@/services/patients.service';
 import { useAuthStore } from '@/stores/auth.store';
 
@@ -25,16 +27,19 @@ interface OnboardingFormState {
   observations: string;
 }
 
+const STEP_IDS = ['welcome', 'basics', 'cycle', 'history', 'review'] as const;
+type StepId = (typeof STEP_IDS)[number];
+
+const STEP_TITLE_KEYS: Record<StepId, TranslationKey> = {
+  welcome: 'onboarding.step.welcome',
+  basics: 'onboarding.step.basics',
+  cycle: 'onboarding.step.cycle',
+  history: 'onboarding.step.history',
+  review: 'onboarding.step.review',
+};
+
 const fieldClass =
   'w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--text)] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20';
-
-const STEPS = [
-  { id: 'welcome', title: 'Bienvenida' },
-  { id: 'basics', title: 'Datos básicos' },
-  { id: 'cycle', title: 'Ciclo menstrual' },
-  { id: 'history', title: 'Antecedentes' },
-  { id: 'review', title: 'Confirmación' },
-] as const;
 
 function splitItems(value: string): string[] {
   return value
@@ -62,6 +67,7 @@ function emptyForm(fullName: string): OnboardingFormState {
 }
 
 export function OnboardingPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const [stepIndex, setStepIndex] = useState(0);
@@ -69,8 +75,8 @@ export function OnboardingPage() {
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const step = STEPS[stepIndex];
-  const progress = ((stepIndex + 1) / STEPS.length) * 100;
+  const stepId = STEP_IDS[stepIndex];
+  const progress = ((stepIndex + 1) / STEP_IDS.length) * 100;
 
   const previewBmi = useMemo(() => {
     const weight = Number(form.weightKg);
@@ -85,23 +91,23 @@ export function OnboardingPage() {
   }, [form.weightKg, form.heightCm]);
 
   function validateCurrentStep(): string | null {
-    switch (step.id) {
+    switch (stepId) {
       case 'welcome':
         return null;
       case 'basics':
-        if (!form.fullName.trim()) return 'Indica tu nombre completo.';
-        if (!form.age || Number(form.age) <= 0) return 'Indica tu edad.';
-        if (!form.weightKg || Number(form.weightKg) <= 0) return 'Indica tu peso.';
-        if (!form.heightCm || Number(form.heightCm) <= 0) return 'Indica tu altura.';
-        if (!form.bloodPressure.trim()) return 'Indica tu presión arterial.';
+        if (!form.fullName.trim()) return t('onboarding.validation.name');
+        if (!form.age || Number(form.age) <= 0) return t('onboarding.validation.age');
+        if (!form.weightKg || Number(form.weightKg) <= 0) return t('onboarding.validation.weight');
+        if (!form.heightCm || Number(form.heightCm) <= 0) return t('onboarding.validation.height');
+        if (!form.bloodPressure.trim()) return t('onboarding.validation.bloodPressure');
         return null;
       case 'cycle':
-        if (!form.lastPeriod) return 'Indica la fecha de tu última menstruación.';
-        if (!form.cycleLength || Number(form.cycleLength) <= 0) return 'Indica la duración del ciclo.';
-        if (form.pregnancies === '' || Number(form.pregnancies) < 0) return 'Indica el número de embarazos.';
+        if (!form.lastPeriod) return t('onboarding.validation.lastPeriod');
+        if (!form.cycleLength || Number(form.cycleLength) <= 0) return t('onboarding.validation.cycleLength');
+        if (form.pregnancies === '' || Number(form.pregnancies) < 0) return t('onboarding.validation.pregnancies');
         return null;
       case 'history':
-        if (!form.medicalHistorySummary.trim()) return 'Describe brevemente tus antecedentes médicos.';
+        if (!form.medicalHistorySummary.trim()) return t('onboarding.validation.history');
         return null;
       default:
         return null;
@@ -116,7 +122,7 @@ export function OnboardingPage() {
     }
 
     setError(null);
-    setStepIndex((current) => Math.min(current + 1, STEPS.length - 1));
+    setStepIndex((current) => Math.min(current + 1, STEP_IDS.length - 1));
   }
 
   function goBack() {
@@ -156,7 +162,7 @@ export function OnboardingPage() {
 
       navigate('/my-health', { replace: true });
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'No fue posible guardar tu perfil.');
+      setError(saveError instanceof Error ? saveError.message : t('onboarding.saveError'));
     } finally {
       setIsSaving(false);
     }
@@ -167,9 +173,9 @@ export function OnboardingPage() {
       <div className="mb-6">
         <div className="mb-2 flex items-center justify-between text-xs text-[var(--text-muted)]">
           <span>
-            Paso {stepIndex + 1} de {STEPS.length}
+            {t('onboarding.step')} {stepIndex + 1} {t('onboarding.of')} {STEP_IDS.length}
           </span>
-          <span>{step.title}</span>
+          <span>{t(STEP_TITLE_KEYS[stepId])}</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]">
           <div className="h-full rounded-full bg-primary-500 transition-all" style={{ width: `${progress}%` }} />
@@ -179,51 +185,45 @@ export function OnboardingPage() {
       <PageErrorBanner error={error} />
 
       <Card padding="lg">
-        {step.id === 'welcome' && (
+        {stepId === 'welcome' && (
           <div className="text-center">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-500/10 text-primary-500">
               <HeartPulse className="h-7 w-7" />
             </div>
-            <h1 className="text-2xl font-bold text-[var(--text)]">Completa tu perfil de salud</h1>
-            <p className="mt-2 text-sm text-[var(--text-muted)]">
-              En unos minutos configurarás tu ficha clínica para activar tu gemela digital y tus reportes personalizados.
-            </p>
+            <h1 className="text-2xl font-bold text-[var(--text)]">{t('onboarding.welcomeTitle')}</h1>
+            <p className="mt-2 text-sm text-[var(--text-muted)]">{t('onboarding.welcomeSub')}</p>
             <ul className="mt-6 space-y-2 text-left text-sm text-[var(--text-muted)]">
-              <li>• Datos básicos de salud</li>
-              <li>• Ciclo menstrual</li>
-              <li>• Antecedentes y alergias</li>
+              <li>• {t('onboarding.welcomeItem1')}</li>
+              <li>• {t('onboarding.welcomeItem2')}</li>
+              <li>• {t('onboarding.welcomeItem3')}</li>
             </ul>
           </div>
         )}
 
-        {step.id === 'basics' && (
+        {stepId === 'basics' && (
           <div className="space-y-4">
-            <h2 className="text-lg font-semibold text-[var(--text)]">Datos básicos</h2>
-            <Input
-              label="Nombre completo"
-              value={form.fullName}
-              onChange={(event) => setForm({ ...form, fullName: event.target.value })}
-            />
+            <h2 className="text-lg font-semibold text-[var(--text)]">{t('onboarding.basicsTitle')}</h2>
+            <Input label={t('form.fullName')} value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Input label="Edad" type="number" min="0" value={form.age} onChange={(event) => setForm({ ...form, age: event.target.value })} />
-              <Input label="Presión arterial" value={form.bloodPressure} onChange={(event) => setForm({ ...form, bloodPressure: event.target.value })} placeholder="120/80 mmHg" />
-              <Input label="Peso (kg)" type="number" min="0" step="0.1" value={form.weightKg} onChange={(event) => setForm({ ...form, weightKg: event.target.value })} />
-              <Input label="Altura (cm)" type="number" min="0" step="0.1" value={form.heightCm} onChange={(event) => setForm({ ...form, heightCm: event.target.value })} />
+              <Input label={t('form.age')} type="number" min="0" value={form.age} onChange={(event) => setForm({ ...form, age: event.target.value })} />
+              <Input label={t('form.bloodPressure')} value={form.bloodPressure} onChange={(event) => setForm({ ...form, bloodPressure: event.target.value })} placeholder="120/80 mmHg" />
+              <Input label={t('form.weightKg')} type="number" min="0" step="0.1" value={form.weightKg} onChange={(event) => setForm({ ...form, weightKg: event.target.value })} />
+              <Input label={t('form.heightCm')} type="number" min="0" step="0.1" value={form.heightCm} onChange={(event) => setForm({ ...form, heightCm: event.target.value })} />
             </div>
             {previewBmi && (
               <p className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm text-[var(--text-muted)]">
-                IMC estimado: <span className="font-medium text-[var(--text)]">{previewBmi}</span>
+                {t('onboarding.estimatedBmi')}: <span className="font-medium text-[var(--text)]">{previewBmi}</span>
               </p>
             )}
           </div>
         )}
 
-        {step.id === 'cycle' && (
+        {stepId === 'cycle' && (
           <div className="space-y-4">
-            <h2 className="text-lg font-semibold text-[var(--text)]">Ciclo menstrual</h2>
-            <Input label="Última menstruación" type="date" value={form.lastPeriod} onChange={(event) => setForm({ ...form, lastPeriod: event.target.value })} />
-            <Input label="Duración del ciclo (días)" type="number" min="0" value={form.cycleLength} onChange={(event) => setForm({ ...form, cycleLength: event.target.value })} />
-            <Input label="Embarazos" type="number" min="0" value={form.pregnancies} onChange={(event) => setForm({ ...form, pregnancies: event.target.value })} />
+            <h2 className="text-lg font-semibold text-[var(--text)]">{t('onboarding.cycleTitle')}</h2>
+            <Input label={t('form.lastPeriod')} type="date" value={form.lastPeriod} onChange={(event) => setForm({ ...form, lastPeriod: event.target.value })} />
+            <Input label={t('form.cycleLengthDays')} type="number" min="0" value={form.cycleLength} onChange={(event) => setForm({ ...form, cycleLength: event.target.value })} />
+            <Input label={t('form.pregnancies')} type="number" min="0" value={form.pregnancies} onChange={(event) => setForm({ ...form, pregnancies: event.target.value })} />
             <label className="flex items-center gap-3 rounded-xl border border-[var(--border)] px-4 py-3 text-sm text-[var(--text)]">
               <input
                 type="checkbox"
@@ -231,73 +231,74 @@ export function OnboardingPage() {
                 onChange={(event) => setForm({ ...form, regularCycle: event.target.checked })}
                 className="h-4 w-4 rounded"
               />
-              Ciclo menstrual regular
+              {t('form.regularCycle')}
             </label>
           </div>
         )}
 
-        {step.id === 'history' && (
+        {stepId === 'history' && (
           <div className="space-y-4">
-            <h2 className="text-lg font-semibold text-[var(--text)]">Antecedentes y salud</h2>
+            <h2 className="text-lg font-semibold text-[var(--text)]">{t('onboarding.historyTitle')}</h2>
             <label>
-              <span className="mb-1.5 block text-sm font-medium text-[var(--text-muted)]">Antecedentes médicos</span>
+              <span className="mb-1.5 block text-sm font-medium text-[var(--text-muted)]">{t('onboarding.medicalHistory')}</span>
               <textarea
                 value={form.medicalHistorySummary}
                 onChange={(event) => setForm({ ...form, medicalHistorySummary: event.target.value })}
                 rows={4}
                 className={fieldClass}
-                placeholder="Cirugías, condiciones crónicas, antecedentes familiares..."
+                placeholder={t('onboarding.medicalHistoryPlaceholder')}
               />
             </label>
-            <Input label="Medicamentos actuales" value={form.medications} onChange={(event) => setForm({ ...form, medications: event.target.value })} placeholder="Separados por coma" />
-            <Input label="Alergias" value={form.allergies} onChange={(event) => setForm({ ...form, allergies: event.target.value })} placeholder="Separadas por coma" />
+            <Input label={t('onboarding.currentMedications')} value={form.medications} onChange={(event) => setForm({ ...form, medications: event.target.value })} placeholder={t('form.separatedByComma')} />
+            <Input label={t('form.allergies')} value={form.allergies} onChange={(event) => setForm({ ...form, allergies: event.target.value })} placeholder={t('form.separatedByCommaF')} />
             <label>
-              <span className="mb-1.5 block text-sm font-medium text-[var(--text-muted)]">Observaciones adicionales</span>
+              <span className="mb-1.5 block text-sm font-medium text-[var(--text-muted)]">{t('onboarding.additionalNotes')}</span>
               <textarea
                 value={form.observations}
                 onChange={(event) => setForm({ ...form, observations: event.target.value })}
                 rows={3}
                 className={fieldClass}
-                placeholder="Síntomas, hábitos o notas que quieras compartir con tu médico"
+                placeholder={t('onboarding.additionalNotesPlaceholder')}
               />
             </label>
           </div>
         )}
 
-        {step.id === 'review' && (
+        {stepId === 'review' && (
           <div className="space-y-4">
             <div className="flex items-center gap-2 text-lg font-semibold text-[var(--text)]">
               <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-              Revisa tu información
+              {t('onboarding.reviewTitle')}
             </div>
             <div className="space-y-2 rounded-xl border border-[var(--border)] p-4 text-sm">
-              <p><span className="text-[var(--text-muted)]">Nombre:</span> {form.fullName}</p>
-              <p><span className="text-[var(--text-muted)]">Edad:</span> {form.age} años</p>
-              <p><span className="text-[var(--text-muted)]">Peso / Altura:</span> {form.weightKg} kg · {form.heightCm} cm</p>
-              <p><span className="text-[var(--text-muted)]">Presión:</span> {form.bloodPressure}</p>
-              <p><span className="text-[var(--text-muted)]">Ciclo:</span> {form.regularCycle ? 'Regular' : 'Irregular'} · {form.cycleLength} días</p>
-              <p><span className="text-[var(--text-muted)]">Antecedentes:</span> {form.medicalHistorySummary}</p>
+              <p><span className="text-[var(--text-muted)]">{t('onboarding.review.name')}:</span> {form.fullName}</p>
+              <p><span className="text-[var(--text-muted)]">{t('onboarding.review.age')}:</span> {form.age} {t('patients.years')}</p>
+              <p><span className="text-[var(--text-muted)]">{t('onboarding.review.weightHeight')}:</span> {form.weightKg} kg · {form.heightCm} cm</p>
+              <p><span className="text-[var(--text-muted)]">{t('onboarding.review.pressure')}:</span> {form.bloodPressure}</p>
+              <p>
+                <span className="text-[var(--text-muted)]">{t('onboarding.review.cycle')}:</span>{' '}
+                {form.regularCycle ? t('wellness.menstrualRegular') : t('wellness.menstrualIrregular')} · {form.cycleLength} {t('wellness.days')}
+              </p>
+              <p><span className="text-[var(--text-muted)]">{t('onboarding.review.history')}:</span> {form.medicalHistorySummary}</p>
             </div>
-            <p className="text-xs text-[var(--text-muted)]">
-              Podrás actualizar estos datos después desde Mi salud.
-            </p>
+            <p className="text-xs text-[var(--text-muted)]">{t('onboarding.reviewHint')}</p>
           </div>
         )}
 
         <div className="mt-6 flex flex-wrap justify-between gap-3">
           <Button type="button" variant="ghost" onClick={goBack} disabled={stepIndex === 0 || isSaving}>
             <ArrowLeft className="h-4 w-4" />
-            Atrás
+            {t('onboarding.back')}
           </Button>
 
-          {step.id === 'review' ? (
+          {stepId === 'review' ? (
             <Button type="button" isLoading={isSaving} onClick={() => void completeOnboarding()}>
               <Sparkles className="h-4 w-4" />
-              Activar mi perfil
+              {t('onboarding.activate')}
             </Button>
           ) : (
             <Button type="button" onClick={goNext}>
-              Siguiente
+              {t('onboarding.next')}
               <ArrowRight className="h-4 w-4" />
             </Button>
           )}

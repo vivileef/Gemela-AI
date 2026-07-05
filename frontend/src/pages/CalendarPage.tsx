@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar as CalendarIcon, MapPin, Plus } from 'lucide-react';
 import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
@@ -7,19 +7,12 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
-import {
-  PATIENTS_CHANGED_EVENT,
-  patientsService,
-} from '@/services/patients.service';
+import { useI18n } from '@/hooks/useI18n';
+import { PATIENTS_CHANGED_EVENT, patientsService } from '@/services/patients.service';
 import { productivityService } from '@/services/productivity.service';
 import { useAuthStore } from '@/stores/auth.store';
 import type { CalendarEvent, EventStatus, Patient } from '@/types';
-
-const statusLabel: Record<EventStatus, string> = {
-  programada: 'Programada',
-  realizada: 'Realizada',
-  pendiente: 'Pendiente',
-};
+import type { TranslationKey } from '@/lib/i18n';
 
 const statusVariant: Record<EventStatus, 'success' | 'warning' | 'info'> = {
   programada: 'info',
@@ -35,17 +28,25 @@ function toTimePart(dateValue: string): string {
   return dateValue.includes('T') ? dateValue.slice(11, 16) : '09:00';
 }
 
-function buildPatientEvents(patients: Patient[]): CalendarEvent[] {
+interface CalendarLabels {
+  patientRegistered: string;
+  clinicalRecord: string;
+  initialRecord: string;
+  lab: string;
+  history: string;
+}
+
+function buildPatientEvents(patients: Patient[], labels: CalendarLabels): CalendarEvent[] {
   return patients.flatMap((patient) => {
     const registrationEvent: CalendarEvent = {
       id: `patient-event-${patient.id}`,
-      title: 'Paciente registrado',
+      title: labels.patientRegistered,
       patientName: patient.fullName,
       date: toDatePart(patient.createdAt),
       time: toTimePart(patient.createdAt),
-      location: 'Registro clínico',
+      location: labels.clinicalRecord,
       status: 'realizada',
-      notes: patient.medicalHistorySummary || patient.observations || 'Registro inicial.',
+      notes: patient.medicalHistorySummary || patient.observations || labels.initialRecord,
     };
     const historyEvents: CalendarEvent[] = patient.history.map((entry) => ({
       id: `history-event-${entry.id}`,
@@ -53,7 +54,7 @@ function buildPatientEvents(patients: Patient[]): CalendarEvent[] {
       patientName: patient.fullName,
       date: entry.date,
       time: '09:00',
-      location: entry.category === 'laboratorio' ? 'Laboratorio' : 'Historial',
+      location: entry.category === 'laboratorio' ? labels.lab : labels.history,
       status: 'realizada' as EventStatus,
       notes: entry.notes,
     }));
@@ -65,11 +66,22 @@ function sortEvents(events: CalendarEvent[]): CalendarEvent[] {
   return [...events].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 }
 
-function buildSinglePatientEvents(patient: Patient): CalendarEvent[] {
-  return buildPatientEvents([patient]);
+function eventsEqual(a: CalendarEvent[], b: CalendarEvent[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((item, index) => {
+    const other = b[index];
+    return (
+      item.id === other.id &&
+      item.title === other.title &&
+      item.date === other.date &&
+      item.time === other.time &&
+      item.status === other.status
+    );
+  });
 }
 
 export function CalendarPage() {
+  const { t } = useI18n();
   const user = useAuthStore((state) => state.user);
   const isPatient = user?.role === 'paciente';
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -89,21 +101,43 @@ export function CalendarPage() {
     notes: '',
   });
 
+  const statusLabel = useMemo(
+    (): Record<EventStatus, string> => ({
+      programada: t('eventStatus.programada'),
+      realizada: t('eventStatus.realizada'),
+      pendiente: t('eventStatus.pendiente'),
+    }),
+    [t],
+  );
+
+  const calendarLabels = useMemo(
+    (): CalendarLabels => ({
+      patientRegistered: t('calendar.patientRegistered'),
+      clinicalRecord: t('calendar.clinicalRecord'),
+      initialRecord: t('calendar.initialRecord'),
+      lab: t('calendar.lab'),
+      history: t('calendar.history'),
+    }),
+    [t],
+  );
+
+  const calendarLabelsRef = useRef(calendarLabels);
+  calendarLabelsRef.current = calendarLabels;
+
   const loadEvents = useCallback(async (preferredEventId?: string, showLoading = true) => {
     if (showLoading) setIsLoading(true);
     setError(null);
+    const labels = calendarLabelsRef.current;
+
     try {
       if (isPatient) {
         const [profile, manualEvents] = await Promise.all([
           patientsService.getMyProfile(),
           productivityService.listEvents(),
         ]);
-        const nextEvents = sortEvents([
-          ...buildSinglePatientEvents(profile),
-          ...manualEvents,
-        ]);
-        setPatients([profile]);
-        setEvents(nextEvents);
+        const nextEvents = sortEvents([...buildPatientEvents([profile], labels), ...manualEvents]);
+        setPatients((current) => (current[0]?.id === profile.id ? current : [profile]));
+        setEvents((current) => (eventsEqual(current, nextEvents) ? current : nextEvents));
         setSelectedEvent((current) => {
           if (preferredEventId) return nextEvents.find((e) => e.id === preferredEventId) ?? nextEvents[0] ?? null;
           return current && nextEvents.some((e) => e.id === current.id) ? current : nextEvents[0] ?? null;
@@ -117,29 +151,35 @@ export function CalendarPage() {
       ]);
       const patientNames = new Set(nextPatients.map((p) => p.fullName));
       const nextEvents = sortEvents([
-        ...buildPatientEvents(nextPatients),
+        ...buildPatientEvents(nextPatients, labels),
         ...manualEvents.filter((e) => patientNames.has(e.patientName)),
       ]);
       setPatients(nextPatients);
-      setEvents(nextEvents);
+      setEvents((current) => (eventsEqual(current, nextEvents) ? current : nextEvents));
       setSelectedEvent((current) => {
         if (preferredEventId) return nextEvents.find((e) => e.id === preferredEventId) ?? nextEvents[0] ?? null;
         return current && nextEvents.some((e) => e.id === current.id) ? current : nextEvents[0] ?? null;
       });
-      setForm((f) => ({ ...f, patientName: f.patientName && patientNames.has(f.patientName) ? f.patientName : nextPatients[0]?.fullName ?? '' }));
+      setForm((f) => ({
+        ...f,
+        patientName: f.patientName && patientNames.has(f.patientName) ? f.patientName : nextPatients[0]?.fullName ?? '',
+      }));
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Error al cargar calendario');
+      setError(loadError instanceof Error ? loadError.message : t('calendar.loadError'));
     } finally {
       if (showLoading) setIsLoading(false);
     }
-  }, [isPatient]);
+  }, [isPatient, t]);
+
+  const loadEventsRef = useRef(loadEvents);
+  loadEventsRef.current = loadEvents;
 
   useEffect(() => {
     void loadEvents();
-    const refresh = () => void loadEvents(undefined, false);
+    const refresh = () => void loadEventsRef.current(undefined, false);
     window.addEventListener(PATIENTS_CHANGED_EVENT, refresh);
     return () => window.removeEventListener(PATIENTS_CHANGED_EVENT, refresh);
-  }, [loadEvents]);
+  }, [isPatient]);
 
   const upcoming = useMemo(() => sortEvents(events), [events]);
 
@@ -152,22 +192,36 @@ export function CalendarPage() {
       const created = await productivityService.createEvent({ ...form, patientId: patient?.id });
       setShowForm(false);
       await loadEvents(created.id, false);
-      setForm({ title: '', patientName: patients[0]?.fullName ?? '', date: new Date().toISOString().slice(0, 10), time: '09:00', location: 'Consultorio 2', status: 'programada', notes: '' });
+      setForm({
+        title: '',
+        patientName: patients[0]?.fullName ?? '',
+        date: new Date().toISOString().slice(0, 10),
+        time: '09:00',
+        location: 'Consultorio 2',
+        status: 'programada',
+        notes: '',
+      });
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Error al guardar');
+      setError(saveError instanceof Error ? saveError.message : t('calendar.saveError'));
     } finally {
       setIsSaving(false);
     }
   }
 
+  const eventStatusOptions: Array<{ value: EventStatus; label: TranslationKey }> = [
+    { value: 'programada', label: 'eventStatus.programada' },
+    { value: 'realizada', label: 'eventStatus.realizada' },
+    { value: 'pendiente', label: 'eventStatus.pendiente' },
+  ];
+
   return (
     <AppLayout
-      title={isPatient ? 'Mis citas' : 'Calendario'}
+      title={isPatient ? t('calendar.myAppointments') : t('page.calendar')}
       actions={
         !isPatient ? (
           <Button size="sm" onClick={() => setShowForm(true)} disabled={!patients.length}>
             <Plus className="h-4 w-4" />
-            Nuevo evento
+            {t('calendar.newEvent')}
           </Button>
         ) : undefined
       }
@@ -177,13 +231,13 @@ export function CalendarPage() {
       <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
         <Card padding="sm" className="flex flex-col overflow-hidden">
           <CardHeader
-            title={`Eventos (${events.length})`}
+            title={`${t('calendar.events')} (${events.length})`}
             className="mb-2"
-            subtitle={isPatient ? 'Citas programadas y tu historial clínico' : undefined}
+            subtitle={isPatient ? t('calendar.eventsSubPatient') : undefined}
           />
           <div className="flex-1 space-y-2 overflow-y-auto pr-1">
-            {isLoading ? (
-              <p className="text-sm text-[var(--text-muted)]">Cargando...</p>
+            {isLoading && !events.length ? (
+              <p className="text-sm text-[var(--text-muted)]">{t('loading')}</p>
             ) : (
               upcoming.map((eventItem) => (
                 <button
@@ -214,14 +268,17 @@ export function CalendarPage() {
         <Card padding="lg" className="overflow-y-auto">
           {selectedEvent ? (
             <>
-              <CardHeader title={selectedEvent.title} action={<Badge variant={statusVariant[selectedEvent.status]}>{statusLabel[selectedEvent.status]}</Badge>} />
+              <CardHeader
+                title={selectedEvent.title}
+                action={<Badge variant={statusVariant[selectedEvent.status]}>{statusLabel[selectedEvent.status]}</Badge>}
+              />
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-xl border border-[var(--border)] p-3">
-                  <p className="text-[var(--text-muted)]">{isPatient ? 'Profesional' : 'Paciente'}</p>
+                  <p className="text-[var(--text-muted)]">{isPatient ? t('calendar.professional') : t('calendar.patient')}</p>
                   <p className="font-medium text-[var(--text)]">{selectedEvent.patientName}</p>
                 </div>
                 <div className="rounded-xl border border-[var(--border)] p-3">
-                  <p className="text-[var(--text-muted)]">Hora</p>
+                  <p className="text-[var(--text-muted)]">{t('calendar.time')}</p>
                   <p className="font-medium text-[var(--text)]">{selectedEvent.time}</p>
                 </div>
                 <div className="col-span-2 rounded-xl border border-[var(--border)] p-3">
@@ -239,92 +296,77 @@ export function CalendarPage() {
           ) : (
             <div className="flex h-full items-center justify-center text-sm text-[var(--text-muted)]">
               <CalendarIcon className="mr-2 h-4 w-4" />
-              Selecciona un evento
+              {t('calendar.selectEvent')}
             </div>
           )}
         </Card>
       </div>
 
       {!isPatient && (
-      <Modal open={showForm} title="Nuevo evento" onClose={() => setShowForm(false)} className="max-w-xl">
-        <form id="event-form" className="space-y-4" onSubmit={handleSubmit}>
-          <Input
-            label="Titulo"
-            value={form.title}
-            onChange={(event) => setForm({ ...form, title: event.target.value })}
-            required
-          />
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-[var(--text-muted)]">Paciente</span>
-            <select
-              value={form.patientName}
-              onChange={(event) => setForm({ ...form, patientName: event.target.value })}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--text)] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-              disabled={!patients.length}
+        <Modal open={showForm} title={t('calendar.newEvent')} onClose={() => setShowForm(false)} className="max-w-xl">
+          <form id="event-form" className="space-y-4" onSubmit={handleSubmit}>
+            <Input
+              label={t('calendar.eventTitle')}
+              value={form.title}
+              onChange={(event) => setForm({ ...form, title: event.target.value })}
               required
-            >
-              {patients.length ? (
-                patients.map((patient) => (
-                  <option key={patient.id} value={patient.fullName}>
-                    {patient.fullName}
+            />
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-[var(--text-muted)]">{t('calendar.patient')}</span>
+              <select
+                value={form.patientName}
+                onChange={(event) => setForm({ ...form, patientName: event.target.value })}
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--text)] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                disabled={!patients.length}
+                required
+              >
+                {patients.length ? (
+                  patients.map((patient) => (
+                    <option key={patient.id} value={patient.fullName}>
+                      {patient.fullName}
+                    </option>
+                  ))
+                ) : (
+                  <option value="">{t('calendar.noPatients')}</option>
+                )}
+              </select>
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <Input label={t('form.date')} type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} required />
+              <Input label={t('calendar.time')} type="time" value={form.time} onChange={(event) => setForm({ ...form, time: event.target.value })} required />
+            </div>
+            <Input label={t('calendar.location')} value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} required />
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-[var(--text-muted)]">{t('calendar.status')}</span>
+              <select
+                value={form.status}
+                onChange={(event) => setForm({ ...form, status: event.target.value as EventStatus })}
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--text)] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+              >
+                {eventStatusOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {t(option.label)}
                   </option>
-                ))
-              ) : (
-                <option value="">Sin pacientes registrados</option>
-              )}
-            </select>
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="Fecha"
-              type="date"
-              value={form.date}
-              onChange={(event) => setForm({ ...form, date: event.target.value })}
-              required
-            />
-            <Input
-              label="Hora"
-              type="time"
-              value={form.time}
-              onChange={(event) => setForm({ ...form, time: event.target.value })}
-              required
-            />
+                ))}
+              </select>
+            </label>
+            <label>
+              <span className="mb-1.5 block text-sm font-medium text-[var(--text-muted)]">{t('form.notes')}</span>
+              <textarea
+                value={form.notes}
+                onChange={(event) => setForm({ ...form, notes: event.target.value })}
+                rows={4}
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--text)] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+              />
+            </label>
+          </form>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setShowForm(false)}>{t('cancel')}</Button>
+            <Button type="submit" form="event-form" isLoading={isSaving} disabled={!patients.length}>
+              {t('calendar.saveEvent')}
+            </Button>
           </div>
-          <Input
-            label="Ubicacion"
-            value={form.location}
-            onChange={(event) => setForm({ ...form, location: event.target.value })}
-            required
-          />
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-[var(--text-muted)]">Estado</span>
-            <select
-              value={form.status}
-              onChange={(event) => setForm({ ...form, status: event.target.value as EventStatus })}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--text)] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-            >
-              <option value="programada">Programada</option>
-              <option value="realizada">Realizada</option>
-              <option value="pendiente">Pendiente</option>
-            </select>
-          </label>
-          <label>
-            <span className="mb-1.5 block text-sm font-medium text-[var(--text-muted)]">Notas</span>
-            <textarea
-              value={form.notes}
-              onChange={(event) => setForm({ ...form, notes: event.target.value })}
-              rows={4}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--text)] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-            />
-          </label>
-        </form>
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setShowForm(false)}>Cancelar</Button>
-          <Button type="submit" form="event-form" isLoading={isSaving} disabled={!patients.length}>
-            Guardar evento
-          </Button>
-        </div>
-      </Modal>
+        </Modal>
       )}
     </AppLayout>
   );
