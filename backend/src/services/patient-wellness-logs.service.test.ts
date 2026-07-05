@@ -81,10 +81,16 @@ function createService() {
     findManyByLinkedPatientUser: vi.fn().mockResolvedValue([]),
   };
 
+  const messagesRepository = {
+    findConversationByOwnerAndPeer: vi.fn().mockResolvedValue(null),
+    createLinkedConversation: vi.fn(),
+  };
+
   const service = new PatientService(
     patientRepository as never,
     userRepository as never,
     aiReportRepository as never,
+    messagesRepository as never,
   );
 
   return { service, patientRepository };

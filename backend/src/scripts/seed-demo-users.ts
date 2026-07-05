@@ -441,7 +441,12 @@ async function main(): Promise<void> {
   const messagesRepository = new MessagesRepository(supabaseAdmin);
   const settingsRepository = new SettingsRepository(supabaseAdmin);
   const roleService = new RoleService(roleRepository);
-  const patientService = new PatientService(patientRepository, userRepository, new AiReportRepository(supabaseAdmin));
+  const patientService = new PatientService(
+    patientRepository,
+    userRepository,
+    new AiReportRepository(supabaseAdmin),
+    messagesRepository,
+  );
 
   await roleService.ensureDefaultRoles();
 

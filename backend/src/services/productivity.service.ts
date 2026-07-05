@@ -13,6 +13,10 @@ import type { PatientRepository } from '../repositories/patient.repository';
 import type { SettingsRepository } from '../repositories/settings.repository';
 import type { UserRepository } from '../repositories/user.repository';
 import { HttpError } from '../utils/http-error';
+import {
+  ensureConversationsForPatientRecords,
+  ensureDoctorPatientConversation,
+} from './care-link.service';
 
 interface ProductivityContext {
   userProfileId: string;
@@ -73,13 +77,8 @@ export class ProductivityService {
   }
 
   async listConversations(context: ProductivityContext): Promise<ConversationDto[]> {
-    let conversations = await this.messagesRepository.findConversationsByOwner(context.userProfileId);
-
-    if (conversations.length === 0) {
-      await this.seedDefaultConversations(context);
-      conversations = await this.messagesRepository.findConversationsByOwner(context.userProfileId);
-    }
-
+    await this.ensureConversationsForContext(context);
+    const conversations = await this.messagesRepository.findConversationsByOwner(context.userProfileId);
     return conversations.map((conversation) => this.mapConversation(conversation));
   }
 
@@ -158,68 +157,24 @@ export class ProductivityService {
     return this.mapSettings(settings);
   }
 
-  private async seedDefaultConversations(context: ProductivityContext): Promise<void> {
-    const isPaciente = context.roles.includes('paciente') && !context.roles.includes('medico');
-    const medicoProfile = await this.userRepository.findByEmail('ana.torres@gemela.ai');
-    const pacienteProfile = await this.userRepository.findByEmail('maria.garcia@gemela.ai');
+  private async ensureConversationsForContext(context: ProductivityContext): Promise<void> {
+    const isPatientOnly =
+      context.roles.includes('paciente') &&
+      !context.roles.includes('medico') &&
+      !context.roles.includes('admin');
 
-    if (isPaciente && medicoProfile) {
-      const medicoConv = await this.messagesRepository.createLinkedConversation({
-        ownerUserProfileId: context.userProfileId,
-        peerUserProfileId: medicoProfile.id,
-        name: medicoProfile.fullName,
-        participantRole: 'medico',
-      });
-
-      await this.messagesRepository.createLinkedConversation({
-        ownerUserProfileId: medicoProfile.id,
-        peerUserProfileId: context.userProfileId,
-        name: context.fullName,
-        participantRole: 'paciente',
-        threadId: medicoConv.threadId,
-      });
-
-      await this.messagesRepository.seedMessage(
-        medicoConv.id,
-        medicoConv.threadId,
-        'medico',
-        'Hola, recuerda registrar cualquier cambio en tu ciclo o síntomas nuevos.',
-        '2026-06-29T08:30:00.000Z',
-      );
+    if (isPatientOnly) {
+      const patients = await this.patientRepository.findManyByLinkedUser(context.userProfileId);
+      await ensureConversationsForPatientRecords(this.messagesRepository, this.userRepository, patients);
       return;
     }
 
-    if (pacienteProfile) {
-      const medicoConv = await this.messagesRepository.createLinkedConversation({
-        ownerUserProfileId: context.userProfileId,
-        peerUserProfileId: pacienteProfile.id,
-        name: pacienteProfile.fullName,
-        participantRole: 'paciente',
-        unreadCount: 0,
-      });
+    if (context.roles.includes('medico') || context.roles.includes('admin')) {
+      const patients = context.roles.includes('admin')
+        ? await this.patientRepository.findManyAll()
+        : await this.patientRepository.findManyByOwner(context.userProfileId);
 
-      await this.messagesRepository.createLinkedConversation({
-        ownerUserProfileId: pacienteProfile.id,
-        peerUserProfileId: context.userProfileId,
-        name: context.fullName,
-        participantRole: 'medico',
-        threadId: medicoConv.threadId,
-      });
-
-      await this.messagesRepository.seedMessage(
-        medicoConv.id,
-        medicoConv.threadId,
-        'paciente',
-        'Doctora, he notado cambios leves en el ciclo esta semana.',
-        '2026-06-29T08:15:00.000Z',
-      );
-      await this.messagesRepository.seedMessage(
-        medicoConv.id,
-        medicoConv.threadId,
-        'medico',
-        'Gracias por avisar. Registra la fecha y cualquier síntoma asociado.',
-        '2026-06-29T08:30:00.000Z',
-      );
+      await ensureConversationsForPatientRecords(this.messagesRepository, this.userRepository, patients);
     }
   }
 

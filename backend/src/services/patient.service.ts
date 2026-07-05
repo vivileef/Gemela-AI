@@ -32,8 +32,10 @@ import {
 import { HttpError } from '../utils/http-error';
 import type { PatientRecord, WellnessLogRecord } from '../repositories/db.types';
 import type { AiReportRepository } from '../repositories/ai-report.repository';
+import type { MessagesRepository } from '../repositories/messages.repository';
 import type { PatientRepository } from '../repositories/patient.repository';
 import type { UserRepository } from '../repositories/user.repository';
+import { ensureDoctorPatientConversation, isDoctorPatientLink } from './care-link.service';
 import {
   buildRecordExportBuffer,
   buildRecordFilename,
@@ -44,6 +46,7 @@ import {
 interface PatientAccessContext {
   userProfileId: string;
   roles: string[];
+  email?: string;
 }
 
 export class PatientService {
@@ -51,6 +54,7 @@ export class PatientService {
     private readonly patientRepository: PatientRepository,
     private readonly userRepository: UserRepository,
     private readonly aiReportRepository: AiReportRepository,
+    private readonly messagesRepository: MessagesRepository,
   ) {}
 
   async listPatients(context: PatientAccessContext): Promise<PatientDto[]> {
@@ -84,6 +88,7 @@ export class PatientService {
       }
 
       const linked = await this.patientRepository.linkToUserProfile(matchedRecord.id, userProfileId);
+      await this.ensureCareConversation(linked);
       return this.mapToDto(linked);
     }
 
@@ -128,6 +133,10 @@ export class PatientService {
     }
 
     await this.patientRepository.linkToUserProfile(patientId, account.id);
+    const linked = await this.patientRepository.findById(patientId);
+    if (linked) {
+      await this.ensureCareConversation(linked);
+    }
   }
 
   async getPatient(context: PatientAccessContext, patientId: string): Promise<PatientDto> {
@@ -146,6 +155,10 @@ export class PatientService {
     await this.tryLinkPatientByContactEmail(patient.id, patient.contactEmail);
 
     const refreshed = await this.patientRepository.findById(patient.id);
+    if (refreshed) {
+      await this.ensureCareConversation(refreshed);
+    }
+
     return this.mapToDto(refreshed ?? patient);
   }
 
@@ -169,18 +182,22 @@ export class PatientService {
     await this.tryLinkPatientByContactEmail(patientId, input.contactEmail ?? patient.contactEmail);
 
     const refreshed = await this.patientRepository.findById(patientId);
+    if (refreshed) {
+      await this.ensureCareConversation(refreshed);
+    }
+
     return this.mapToDto(refreshed ?? patient);
   }
 
   async getSelfProfile(context: PatientAccessContext): Promise<PatientSelfProfileDto> {
     this.assertIsPatient(context);
-    const patient = await this.requireLinkedPatient(context.userProfileId);
+    const patient = await this.reconcilePatientLink(context);
     return this.mapToSelfDto(patient);
   }
 
   async updateSelfProfile(context: PatientAccessContext, input: UpdateSelfPatientInput): Promise<PatientSelfProfileDto> {
     this.assertIsPatient(context);
-    const existing = await this.requireLinkedPatient(context.userProfileId);
+    const existing = await this.requireLinkedPatient(context);
     const metrics = this.calculateMetrics(input, existing.history);
     const wellnessProfile = input.wellnessProfile
       ? wellnessProfileSchema.parse({ ...existing.wellnessProfile, ...input.wellnessProfile })
@@ -202,14 +219,14 @@ export class PatientService {
 
   async listMyWellnessLogs(context: PatientAccessContext, query: ListWellnessLogsQuery): Promise<WellnessLogDto[]> {
     this.assertIsPatient(context);
-    const patient = await this.requireLinkedPatient(context.userProfileId);
+    const patient = await this.requireLinkedPatient(context);
     const logs = await this.patientRepository.findWellnessLogsByPatientId(patient.id, query.days);
     return logs.map((log) => this.mapWellnessLogToDto(log));
   }
 
   async addMyWellnessLog(context: PatientAccessContext, input: CreateWellnessLogInput): Promise<WellnessLogDto> {
     this.assertIsPatient(context);
-    const patient = await this.requireLinkedPatient(context.userProfileId);
+    const patient = await this.requireLinkedPatient(context);
     const log = await this.patientRepository.upsertWellnessLog(patient.id, input);
     await this.syncWellnessProfileFromLog(patient.id, patient.wellnessProfile, input);
     return this.mapWellnessLogToDto(log);
@@ -227,7 +244,7 @@ export class PatientService {
 
   async updateSelfConsent(context: PatientAccessContext, input: UpdateConsentInput): Promise<PatientSelfProfileDto> {
     this.assertIsPatient(context);
-    const existing = await this.requireLinkedPatient(context.userProfileId);
+    const existing = await this.requireLinkedPatient(context);
 
     if (!input.accepted) {
       throw new HttpError(400, 'Debes aceptar el consentimiento para continuar usando tu expediente clínico.');
@@ -246,7 +263,7 @@ export class PatientService {
     format: RecordExportFormat,
   ): Promise<{ buffer: Buffer; filename: string; mimeType: string }> {
     this.assertIsPatient(context);
-    const patient = await this.requireLinkedPatient(context.userProfileId);
+    const patient = await this.requireLinkedPatient(context);
 
     if (!patient.healthDataConsent) {
       throw new HttpError(403, 'Debes aceptar el consentimiento de datos de salud antes de exportar tu expediente.');
@@ -374,14 +391,54 @@ export class PatientService {
     }
   }
 
-  private async requireLinkedPatient(userProfileId: string): Promise<PatientRecord> {
-    const linkedPatients = await this.patientRepository.findManyByLinkedUser(userProfileId);
+  private async requireLinkedPatient(context: PatientAccessContext): Promise<PatientRecord> {
+    return this.reconcilePatientLink(context);
+  }
 
-    if (!linkedPatients.length) {
-      throw new HttpError(404, 'No tienes una ficha clínica vinculada. Contacta a tu médico.');
+  private async reconcilePatientLink(context: PatientAccessContext): Promise<PatientRecord> {
+    const linkedPatients = await this.patientRepository.findManyByLinkedUser(context.userProfileId);
+    const doctorOwned = linkedPatients.find(isDoctorPatientLink);
+
+    if (doctorOwned) {
+      await this.ensureCareConversation(doctorOwned);
+      return doctorOwned;
     }
 
-    return linkedPatients[0];
+    const email = context.email?.trim().toLowerCase();
+    if (email) {
+      const doctorRecord = await this.patientRepository.findUnlinkedByContactEmail(email);
+
+      if (doctorRecord) {
+        for (const orphan of linkedPatients) {
+          if (orphan.ownerUserProfileId === context.userProfileId) {
+            await this.patientRepository.delete(orphan.id);
+          }
+        }
+
+        const linked = await this.patientRepository.linkToUserProfile(doctorRecord.id, context.userProfileId);
+        await this.ensureCareConversation(linked);
+        return linked;
+      }
+    }
+
+    if (linkedPatients.length) {
+      return linkedPatients[0];
+    }
+
+    throw new HttpError(404, 'No tienes una ficha clínica vinculada. Contacta a tu médico.');
+  }
+
+  private async ensureCareConversation(patient: PatientRecord): Promise<void> {
+    if (!isDoctorPatientLink(patient) || !patient.linkedUserProfileId) {
+      return;
+    }
+
+    await ensureDoctorPatientConversation(
+      this.messagesRepository,
+      this.userRepository,
+      patient.ownerUserProfileId,
+      patient.linkedUserProfileId,
+    );
   }
 
   private async requireAccessiblePatient(context: PatientAccessContext, patientId: string): Promise<PatientRecord> {

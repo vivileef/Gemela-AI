@@ -60,6 +60,24 @@ export class MessagesRepository {
     return (data ?? []).map((row) => this.mapConversationRow(row as ConversationRow));
   }
 
+  async findConversationByOwnerAndPeer(
+    ownerUserProfileId: string,
+    peerUserProfileId: string,
+  ): Promise<ConversationRecord | null> {
+    const { data, error } = await this.supabase
+      .from('conversations')
+      .select('*')
+      .eq('owner_user_profile_id', ownerUserProfileId)
+      .eq('peer_user_profile_id', peerUserProfileId)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`No fue posible cargar la conversación vinculada: ${error.message}`);
+    }
+
+    return data ? this.mapConversationRow(data as ConversationRow) : null;
+  }
+
   async findConversationById(id: string, ownerUserProfileId: string): Promise<ConversationRecord | null> {
     const { data, error } = await this.supabase
       .from('conversations')

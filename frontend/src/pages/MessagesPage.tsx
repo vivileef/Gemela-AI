@@ -30,12 +30,13 @@ export function MessagesPage() {
   const [selectedConversationId, setSelectedConversationId] = useState<string>('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingConversations, setIsLoadingConversations] = useState(true);
+  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadConversations = useCallback(async (silent = false) => {
-    if (!silent) setIsLoading(true);
+    if (!silent) setIsLoadingConversations(true);
     if (!silent) setError(null);
 
     try {
@@ -49,7 +50,7 @@ export function MessagesPage() {
         setError(loadError instanceof Error ? loadError.message : t('messages.loadConversationsError'));
       }
     } finally {
-      if (!silent) setIsLoading(false);
+      if (!silent) setIsLoadingConversations(false);
     }
   }, [t]);
 
@@ -58,6 +59,8 @@ export function MessagesPage() {
       setMessages([]);
       return;
     }
+
+    if (!silent) setIsLoadingMessages(true);
 
     try {
       const nextMessages = await productivityService.listMessages(conversationId);
@@ -71,6 +74,8 @@ export function MessagesPage() {
       if (!silent) {
         setError(loadError instanceof Error ? loadError.message : t('messages.loadMessagesError'));
       }
+    } finally {
+      if (!silent) setIsLoadingMessages(false);
     }
   }, [t]);
 
@@ -86,11 +91,10 @@ export function MessagesPage() {
     const interval = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       void loadMessages(selectedConversationId, true);
-      void loadConversations(true);
-    }, 10000);
+    }, 12000);
 
     return () => window.clearInterval(interval);
-  }, [selectedConversationId, loadMessages, loadConversations]);
+  }, [selectedConversationId, loadMessages]);
 
   const selectedConversation = useMemo(
     () => conversations.find((c) => c.id === selectedConversationId) ?? null,
@@ -122,9 +126,9 @@ export function MessagesPage() {
         <Card padding="sm" className="flex flex-col overflow-hidden">
           <CardHeader title={t('messages.conversations')} className="mb-2" />
           <div className="flex-1 space-y-2 overflow-y-auto pr-1">
-            {isLoading && !conversations.length ? (
+            {isLoadingConversations && !conversations.length ? (
               <p className="text-sm text-[var(--text-muted)]">{t('loading')}</p>
-            ) : (
+            ) : conversations.length ? (
               conversations.map((conversation) => (
                 <button
                   key={conversation.id}
@@ -142,6 +146,8 @@ export function MessagesPage() {
                   </div>
                 </button>
               ))
+            ) : (
+              <p className="text-sm text-[var(--text-muted)]">{t('noMessages')}</p>
             )}
           </div>
         </Card>
@@ -149,6 +155,9 @@ export function MessagesPage() {
         <Card padding="lg" className="flex flex-col overflow-hidden">
           <CardHeader title={selectedConversation?.name ?? t('messages.title')} className="mb-2 shrink-0" />
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+            {isLoadingMessages && !messages.length ? (
+              <p className="text-center text-sm text-[var(--text-muted)]">{t('loading')}</p>
+            ) : null}
             {messages.map((message) => {
               const isOutgoing = message.sender === outgoingRole;
               return (
@@ -166,7 +175,7 @@ export function MessagesPage() {
                 </div>
               );
             })}
-            {!messages.length && !isLoading && (
+            {!messages.length && !isLoadingMessages && (
               <p className="text-center text-sm text-[var(--text-muted)]">{t('noMessages')}</p>
             )}
           </div>
