@@ -11,7 +11,9 @@ import { MessagesPage } from '@/pages/MessagesPage';
 import { VerifyEmailPage } from '@/pages/VerifyEmailPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { MyHealthPage } from '@/pages/MyHealthPage';
+import { OnboardingPage } from '@/pages/OnboardingPage';
 import { ProtectedRoute, PublicRoute, RouteRoleGuard } from '@/routes/guards';
+import { PatientOnboardingGuard } from '@/routes/PatientOnboardingGuard';
 
 export function AppRoutes() {
   return (
@@ -26,9 +28,13 @@ export function AppRoutes() {
       </Route>
 
       <Route element={<ProtectedRoute />}>
-        <Route element={<RouteRoleGuard path="/dashboard" />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
-        </Route>
+        <Route element={<PatientOnboardingGuard />}>
+          <Route element={<RouteRoleGuard path="/onboarding" />}>
+            <Route path="/onboarding" element={<OnboardingPage />} />
+          </Route>
+          <Route element={<RouteRoleGuard path="/dashboard" />}>
+            <Route path="/dashboard" element={<DashboardPage />} />
+          </Route>
         <Route element={<RouteRoleGuard path="/patients" />}>
           <Route path="/patients" element={<PatientsPage />} />
         </Route>
@@ -52,6 +58,7 @@ export function AppRoutes() {
         </Route>
         <Route element={<RouteRoleGuard path="/settings" />}>
           <Route path="/settings" element={<SettingsPage />} />
+        </Route>
         </Route>
       </Route>
 

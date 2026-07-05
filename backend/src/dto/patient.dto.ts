@@ -39,6 +39,7 @@ export const updateSelfPatientSchema = z.object({
   menstrualCycle: menstrualCycleSchema,
   pregnancies: z.number().int().min(0),
   observations: z.string().default(''),
+  profileCompleted: z.boolean().optional(),
 });
 
 export const addHistoryEntrySchema = z.object({
@@ -85,6 +86,7 @@ export interface PatientDto {
   pregnancies: number;
   observations: string;
   contactEmail?: string | null;
+  profileCompleted: boolean;
   riskLevel: PatientRiskLevel;
   status: PatientStatus;
   history: MedicalHistoryEntryDto[];

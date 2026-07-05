@@ -102,6 +102,7 @@ export class PatientService {
       ...input,
       contactEmail: existing.contactEmail ?? undefined,
       ...metrics,
+      profileCompleted: input.profileCompleted ?? existing.profileCompleted,
     });
 
     return this.mapToDto(patient);
@@ -238,6 +239,7 @@ export class PatientService {
       ...input,
       ...metrics,
       linkedUserProfileId: userProfileId,
+      profileCompleted: false,
     });
   }
 
@@ -421,6 +423,7 @@ export class PatientService {
       pregnancies: patient.pregnancies,
       observations: patient.observations,
       contactEmail: patient.contactEmail,
+      profileCompleted: patient.profileCompleted,
       riskLevel: patient.riskLevel,
       status: patient.status,
       history: patient.history.map((entry) => ({

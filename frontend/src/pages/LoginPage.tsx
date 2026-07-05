@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { AuthLayout } from '@/layouts/AuthLayout';
+import { resolvePostAuthRoute } from '@/lib/post-auth';
 import { useAuthStore } from '@/stores/auth.store';
 
 const loginSchema = z.object({
@@ -58,7 +59,9 @@ export function LoginPage() {
     clearError();
     try {
       await login(data);
-      navigate('/dashboard');
+      const user = useAuthStore.getState().user;
+      const nextRoute = await resolvePostAuthRoute(user?.role);
+      navigate(nextRoute);
     } catch {
       // Error handled in store
     }

@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { canAccessRoute, getDefaultRouteForRole, getNavItemsForRole } from './roles';
 
 describe('roles access matrix', () => {
-  it('paciente accede a mi salud, reportes y mensajes, no a pacientes', () => {
+  it('paciente accede a mi salud, onboarding, reportes y mensajes, no a pacientes', () => {
     expect(canAccessRoute('/my-health', 'paciente')).toBe(true);
+    expect(canAccessRoute('/onboarding', 'paciente')).toBe(true);
     expect(canAccessRoute('/reports', 'paciente')).toBe(true);
     expect(canAccessRoute('/messages', 'paciente')).toBe(true);
     expect(canAccessRoute('/patients', 'paciente')).toBe(false);

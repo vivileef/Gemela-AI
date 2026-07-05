@@ -83,6 +83,13 @@ export function RegisterPage() {
         navigate(`/verify-email?email=${encodeURIComponent(data.email)}`);
         return;
       }
+
+      const role = selectedRole ?? data.role;
+      if (role === 'paciente') {
+        navigate('/onboarding');
+        return;
+      }
+
       navigate('/dashboard');
     } catch {
       // Error handled in store

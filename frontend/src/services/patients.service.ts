@@ -28,7 +28,9 @@ interface PatientInput {
   contactEmail?: string;
 }
 
-type SelfPatientInput = Omit<PatientInput, 'contactEmail'>;
+type SelfPatientInput = Omit<PatientInput, 'contactEmail'> & {
+  profileCompleted?: boolean;
+};
 
 interface HistoryInput {
   date: string;

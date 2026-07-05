@@ -110,6 +110,7 @@ export interface Patient {
   pregnancies: number;
   observations: string;
   contactEmail?: string | null;
+  profileCompleted: boolean;
   riskLevel: PatientRiskLevel;
   status: PatientStatus;
   history: MedicalHistoryEntry[];

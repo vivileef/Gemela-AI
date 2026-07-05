@@ -4,6 +4,7 @@ export const ROUTE_ACCESS: Record<string, UserRole[]> = {
   '/dashboard': ['admin', 'medico', 'paciente'],
   '/patients': ['admin', 'medico'],
   '/my-health': ['paciente'],
+  '/onboarding': ['paciente'],
   '/digital-twins': ['admin', 'medico', 'paciente'],
   '/consultations': ['admin', 'medico'],
   '/reports': ['admin', 'medico', 'paciente'],
