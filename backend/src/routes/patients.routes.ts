@@ -3,7 +3,7 @@ import { PatientsController } from '../controllers/patients.controller';
 import { authenticateRequest } from '../middleware/auth.middleware';
 import { authorizeRoles, createRateLimiter } from '../middleware/security.middleware';
 import { validateBody } from '../middleware/validate.middleware';
-import { addHistoryEntrySchema, createPatientSchema, updatePatientSchema } from '../dto/patient.dto';
+import { addHistoryEntrySchema, createPatientSchema, updatePatientSchema, updateSelfPatientSchema } from '../dto/patient.dto';
 import { patientService } from '../container';
 
 const patientsController = new PatientsController(patientService);
@@ -12,6 +12,8 @@ export const patientsRouter = Router();
 
 patientsRouter.use(createRateLimiter(), authenticateRequest);
 
+patientsRouter.get('/me', authorizeRoles('paciente'), patientsController.me);
+patientsRouter.patch('/me', authorizeRoles('paciente'), validateBody(updateSelfPatientSchema), patientsController.updateMe);
 patientsRouter.get('/', patientsController.list);
 patientsRouter.get('/:patientId', patientsController.detail);
 patientsRouter.get('/:patientId/twin-summary', patientsController.twinSummary);

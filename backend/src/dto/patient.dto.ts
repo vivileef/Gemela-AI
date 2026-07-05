@@ -27,6 +27,20 @@ export const createPatientSchema = z.object({
 
 export const updatePatientSchema = createPatientSchema;
 
+export const updateSelfPatientSchema = z.object({
+  fullName: z.string().trim().min(3).max(120),
+  age: z.number().int().positive(),
+  weightKg: z.number().positive(),
+  heightCm: z.number().positive(),
+  bloodPressure: z.string().trim().min(3).max(40),
+  medicalHistorySummary: z.string().trim().min(1),
+  medications: z.array(z.string().trim().min(1)).default([]),
+  allergies: z.array(z.string().trim().min(1)).default([]),
+  menstrualCycle: menstrualCycleSchema,
+  pregnancies: z.number().int().min(0),
+  observations: z.string().default(''),
+});
+
 export const addHistoryEntrySchema = z.object({
   date: z.string().min(1),
   category: historyCategorySchema,
@@ -36,6 +50,7 @@ export const addHistoryEntrySchema = z.object({
 
 export type CreatePatientInput = z.infer<typeof createPatientSchema>;
 export type UpdatePatientInput = z.infer<typeof updatePatientSchema>;
+export type UpdateSelfPatientInput = z.infer<typeof updateSelfPatientSchema>;
 export type AddHistoryEntryInput = z.infer<typeof addHistoryEntrySchema>;
 export type HistoryCategory = z.infer<typeof historyCategorySchema>;
 export type PatientRiskLevel = z.infer<typeof patientRiskLevelSchema>;

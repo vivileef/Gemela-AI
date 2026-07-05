@@ -112,4 +112,33 @@ export class PatientsController {
 
     res.status(200).json({ data: summary });
   });
+
+  me = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    if (!req.auth) {
+      throw new HttpError(401, 'No se pudo validar la sesión del usuario.');
+    }
+
+    const patient = await this.patientService.getSelfProfile({
+      userProfileId: req.auth.userProfileId,
+      roles: req.auth.roles,
+    });
+
+    res.status(200).json({ data: patient });
+  });
+
+  updateMe = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    if (!req.auth) {
+      throw new HttpError(401, 'No se pudo validar la sesión del usuario.');
+    }
+
+    const patient = await this.patientService.updateSelfProfile(
+      { userProfileId: req.auth.userProfileId, roles: req.auth.roles },
+      req.body,
+    );
+
+    res.status(200).json({
+      message: 'Perfil clínico actualizado correctamente.',
+      data: patient,
+    });
+  });
 }

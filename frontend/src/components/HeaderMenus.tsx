@@ -220,7 +220,7 @@ export function ProfileMenu() {
         icon={<User className="h-4 w-4" />}
         onClick={() => {
           setOpen(false);
-          navigate('/settings');
+          navigate(user.role === 'paciente' ? '/my-health' : '/settings');
         }}
       >
         Editar perfil

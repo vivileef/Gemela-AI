@@ -3,6 +3,7 @@ import {
   Brain,
   Calendar,
   FileText,
+  HeartPulse,
   LayoutDashboard,
   LogOut,
   MessageSquare,
@@ -18,6 +19,7 @@ import { useAuthStore } from '@/stores/auth.store';
 const ICONS = {
   LayoutDashboard,
   Users,
+  HeartPulse,
   UserCircle,
   Brain,
   FileText,

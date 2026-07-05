@@ -28,6 +28,8 @@ interface PatientInput {
   contactEmail?: string;
 }
 
+type SelfPatientInput = Omit<PatientInput, 'contactEmail'>;
+
 interface HistoryInput {
   date: string;
   category: HistoryCategory;
@@ -87,6 +89,41 @@ class PatientsService {
       }
 
       mapServiceError(error, 'No fue posible cargar el paciente.', PatientsServiceError);
+    }
+  }
+
+  async getMyProfile(): Promise<Patient> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new PatientsServiceError('Debes iniciar sesión para ver tu perfil clínico.');
+    }
+
+    try {
+      return await apiFetch<Patient>('/api/patients/me', { token });
+    } catch (error) {
+      mapServiceError(error, 'No fue posible cargar tu perfil clínico.', PatientsServiceError);
+    }
+  }
+
+  async updateMyProfile(input: SelfPatientInput): Promise<Patient> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new PatientsServiceError('Debes iniciar sesión para actualizar tu perfil clínico.');
+    }
+
+    try {
+      const patient = await apiFetch<Patient>('/api/patients/me', {
+        method: 'PATCH',
+        token,
+        body: input,
+      });
+
+      notifyPatientsChanged();
+      return patient;
+    } catch (error) {
+      mapServiceError(error, 'No fue posible guardar tu perfil clínico.', PatientsServiceError);
     }
   }
 

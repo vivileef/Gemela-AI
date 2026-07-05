@@ -6,6 +6,7 @@ import type {
   PatientRiskLevel,
   PatientStatus,
   UpdatePatientInput,
+  UpdateSelfPatientInput,
 } from '../dto/patient.dto';
 import type { PatientAiInput } from '../dto/ai.dto';
 import { HttpError } from '../utils/http-error';
@@ -87,6 +88,25 @@ export class PatientService {
     return this.mapToDto(patient);
   }
 
+  async getSelfProfile(context: PatientAccessContext): Promise<PatientDto> {
+    this.assertIsPatient(context);
+    const patient = await this.requireLinkedPatient(context.userProfileId);
+    return this.mapToDto(patient);
+  }
+
+  async updateSelfProfile(context: PatientAccessContext, input: UpdateSelfPatientInput): Promise<PatientDto> {
+    this.assertIsPatient(context);
+    const existing = await this.requireLinkedPatient(context.userProfileId);
+    const metrics = this.calculateMetrics(input, existing.history);
+    const patient = await this.patientRepository.update(existing.id, {
+      ...input,
+      contactEmail: existing.contactEmail ?? undefined,
+      ...metrics,
+    });
+
+    return this.mapToDto(patient);
+  }
+
   async deletePatient(context: PatientAccessContext, patientId: string): Promise<void> {
     this.assertCanManagePatients(context);
     await this.requireAccessiblePatient(context, patientId);
@@ -159,6 +179,22 @@ export class PatientService {
     }
 
     throw new HttpError(403, 'No tienes permisos para modificar pacientes.');
+  }
+
+  private assertIsPatient(context: PatientAccessContext): void {
+    if (!context.roles.includes('paciente')) {
+      throw new HttpError(403, 'Solo las cuentas de paciente pueden acceder a este perfil.');
+    }
+  }
+
+  private async requireLinkedPatient(userProfileId: string): Promise<PatientRecord> {
+    const linkedPatients = await this.patientRepository.findManyByLinkedUser(userProfileId);
+
+    if (!linkedPatients.length) {
+      throw new HttpError(404, 'No tienes una ficha clínica vinculada. Contacta a tu médico.');
+    }
+
+    return linkedPatients[0];
   }
 
   private async requireAccessiblePatient(context: PatientAccessContext, patientId: string): Promise<PatientRecord> {

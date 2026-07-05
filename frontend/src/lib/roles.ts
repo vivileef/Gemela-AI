@@ -3,6 +3,7 @@ import type { UserRole } from '@/types';
 export const ROUTE_ACCESS: Record<string, UserRole[]> = {
   '/dashboard': ['admin', 'medico', 'paciente'],
   '/patients': ['admin', 'medico'],
+  '/my-health': ['paciente'],
   '/digital-twins': ['admin', 'medico', 'paciente'],
   '/consultations': ['admin', 'medico'],
   '/reports': ['admin', 'medico', 'paciente'],
@@ -14,6 +15,7 @@ export const ROUTE_ACCESS: Record<string, UserRole[]> = {
 export const NAV_ITEMS = [
   { label: 'Dashboard', path: '/dashboard', icon: 'LayoutDashboard' as const, roles: ['admin', 'medico', 'paciente'] as UserRole[] },
   { label: 'Pacientes', path: '/patients', icon: 'Users' as const, roles: ['admin', 'medico'] as UserRole[] },
+  { label: 'Mi salud', path: '/my-health', icon: 'HeartPulse' as const, roles: ['paciente'] as UserRole[] },
   { label: 'Gemelas Digitales', path: '/digital-twins', icon: 'UserCircle' as const, roles: ['admin', 'medico', 'paciente'] as UserRole[] },
   { label: 'Consultas IA', path: '/consultations', icon: 'Brain' as const, roles: ['admin', 'medico'] as UserRole[] },
   { label: 'Reportes', path: '/reports', icon: 'FileText' as const, roles: ['admin', 'medico', 'paciente'] as UserRole[] },
@@ -24,7 +26,7 @@ export const NAV_ITEMS = [
 
 export function getDefaultRouteForRole(role: UserRole | undefined): string {
   if (role === 'paciente') {
-    return '/reports';
+    return '/my-health';
   }
 
   return '/dashboard';

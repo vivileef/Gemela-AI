@@ -10,6 +10,7 @@ import { CalendarPage } from '@/pages/CalendarPage';
 import { MessagesPage } from '@/pages/MessagesPage';
 import { VerifyEmailPage } from '@/pages/VerifyEmailPage';
 import { SettingsPage } from '@/pages/SettingsPage';
+import { MyHealthPage } from '@/pages/MyHealthPage';
 import { ProtectedRoute, PublicRoute, RouteRoleGuard } from '@/routes/guards';
 
 export function AppRoutes() {
@@ -30,6 +31,9 @@ export function AppRoutes() {
         </Route>
         <Route element={<RouteRoleGuard path="/patients" />}>
           <Route path="/patients" element={<PatientsPage />} />
+        </Route>
+        <Route element={<RouteRoleGuard path="/my-health" />}>
+          <Route path="/my-health" element={<MyHealthPage />} />
         </Route>
         <Route element={<RouteRoleGuard path="/digital-twins" />}>
           <Route path="/digital-twins" element={<DigitalTwinsPage />} />
