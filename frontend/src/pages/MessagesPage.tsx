@@ -92,7 +92,7 @@ export function MessagesPage() {
   }
 
   return (
-    <AppLayout title="Mensajes">
+    <AppLayout>
       <PageErrorBanner error={error} onRetry={() => void loadConversations()} />
 
       <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">

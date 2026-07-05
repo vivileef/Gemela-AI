@@ -1,4 +1,6 @@
 import { cn } from '@/lib/utils';
+import { t, type TranslationKey } from '@/lib/i18n';
+import type { AppLanguage } from '@/types';
 
 type BadgeVariant = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
 
@@ -9,11 +11,11 @@ interface BadgeProps {
 }
 
 const variantStyles: Record<BadgeVariant, string> = {
-  success: 'bg-green-50 text-green-700 ring-green-600/20',
-  warning: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-  danger: 'bg-red-50 text-red-700 ring-red-600/20',
-  info: 'bg-primary-50 text-primary-700 ring-primary-600/20',
-  neutral: 'bg-slate-50 text-slate-600 ring-slate-500/20',
+  success: 'bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] ring-[var(--badge-success-text)]/20',
+  warning: 'bg-[var(--badge-warning-bg)] text-[var(--badge-warning-text)] ring-[var(--badge-warning-text)]/20',
+  danger: 'bg-[var(--badge-danger-bg)] text-[var(--badge-danger-text)] ring-[var(--badge-danger-text)]/20',
+  info: 'bg-[var(--badge-info-bg)] text-[var(--badge-info-text)] ring-[var(--badge-info-text)]/20',
+  neutral: 'bg-[var(--badge-neutral-bg)] text-[var(--badge-neutral-text)] ring-[var(--badge-neutral-text)]/20',
 };
 
 export function Badge({ children, variant = 'neutral', className }: BadgeProps) {
@@ -43,11 +45,8 @@ export function statusToBadgeVariant(
 
 export function statusToLabel(
   status: 'completed' | 'pending' | 'in_progress',
+  language: AppLanguage = 'es',
 ): string {
-  const map = {
-    completed: 'Completado',
-    pending: 'Pendiente',
-    in_progress: 'En proceso',
-  };
-  return map[status];
+  const key = `status.${status}` as TranslationKey;
+  return t(key, language);
 }

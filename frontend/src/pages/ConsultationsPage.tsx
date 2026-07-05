@@ -93,7 +93,7 @@ export function ConsultationsPage() {
   const activeReport = existingReport;
 
   return (
-    <AppLayout title="Consultas IA">
+    <AppLayout>
       <PageErrorBanner error={error} onRetry={() => void loadData()} />
 
       <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">

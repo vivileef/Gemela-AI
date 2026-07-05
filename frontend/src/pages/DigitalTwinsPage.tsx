@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { HeartPulse, ShieldAlert, Sparkles, TrendingUp } from 'lucide-react';
 import { AppLayout } from '@/layouts/AppLayout';
+import { useI18n } from '@/hooks/useI18n';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { EvolutionChart } from '@/components/charts/EvolutionChart';
@@ -17,6 +18,7 @@ const riskVariantMap = {
 };
 
 export function DigitalTwinsPage() {
+  const { t } = useI18n();
   const [patients, setPatients] = useState<Patient[]>([]);
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
   const [summary, setSummary] = useState<DigitalTwinSummary | null>(null);
@@ -93,7 +95,7 @@ export function DigitalTwinsPage() {
   }
 
   return (
-    <AppLayout title="Gemelas Digitales">
+    <AppLayout>
       <PageErrorBanner error={error} onRetry={() => void loadPatients()} />
       {summaryError && <PageErrorBanner error={summaryError} onRetry={() => void loadSummary(selectedPatientId)} />}
 
@@ -110,8 +112,8 @@ export function DigitalTwinsPage() {
             <Card>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-slate-500">Gemelas activas</p>
-                  <p className="mt-1 text-2xl font-semibold text-slate-900">{overview.total}</p>
+                  <p className="text-sm text-[var(--text-muted)]">{t('twins.active')}</p>
+                  <p className="mt-1 text-2xl font-semibold text-[var(--text)]">{overview.total}</p>
                 </div>
                 <Sparkles className="h-5 w-5 text-primary-600" />
               </div>
@@ -119,8 +121,8 @@ export function DigitalTwinsPage() {
             <Card>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-slate-500">Monitoreo</p>
-                  <p className="mt-1 text-2xl font-semibold text-slate-900">{overview.monitored}</p>
+                  <p className="text-sm text-[var(--text-muted)]">{t('twins.monitoring')}</p>
+                  <p className="mt-1 text-2xl font-semibold text-[var(--text)]">{overview.monitored}</p>
                 </div>
                 <HeartPulse className="h-5 w-5 text-emerald-600" />
               </div>
@@ -128,8 +130,8 @@ export function DigitalTwinsPage() {
             <Card>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-slate-500">Alertas</p>
-                  <p className="mt-1 text-2xl font-semibold text-slate-900">{overview.alertCount}</p>
+                  <p className="text-sm text-[var(--text-muted)]">{t('twins.alerts')}</p>
+                  <p className="mt-1 text-2xl font-semibold text-[var(--text)]">{overview.alertCount}</p>
                 </div>
                 <ShieldAlert className="h-5 w-5 text-amber-600" />
               </div>
@@ -137,8 +139,8 @@ export function DigitalTwinsPage() {
             <Card>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-slate-500">Score promedio</p>
-                  <p className="mt-1 text-2xl font-semibold text-slate-900">{overview.averageScore}</p>
+                  <p className="text-sm text-[var(--text-muted)]">{t('twins.avgScore')}</p>
+                  <p className="mt-1 text-2xl font-semibold text-[var(--text)]">{overview.averageScore}</p>
                 </div>
                 <TrendingUp className="h-5 w-5 text-blue-600" />
               </div>
@@ -149,10 +151,7 @@ export function DigitalTwinsPage() {
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
         <Card padding="lg" className="h-fit">
-          <CardHeader
-            title="Pacientes"
-            subtitle="Selecciona una paciente para ver su gemela digital."
-          />
+          <CardHeader title={t('twins.patientsList')} subtitle={t('twins.patientsListSub')} />
 
           <div className="space-y-3">
             {isLoadingPatients ? (
@@ -167,23 +166,23 @@ export function DigitalTwinsPage() {
                   onClick={() => setSelectedPatientId(patient.id)}
                   className={`w-full rounded-2xl border px-4 py-3 text-left transition-colors ${
                     selectedPatientId === patient.id
-                      ? 'border-primary-200 bg-primary-50/70'
-                      : 'border-slate-100 bg-white hover:bg-slate-50'
+                      ? 'border-primary-500/50 bg-primary-500/10'
+                      : 'border-[var(--border)] bg-[var(--card-bg)] hover:bg-[var(--surface-muted)]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="font-medium text-slate-900">{patient.fullName}</p>
-                      <p className="mt-0.5 text-sm text-slate-500">
-                        IMC {patient.bmi.toFixed(1)} · {patient.age} años
+                      <p className="font-medium text-[var(--text)]">{patient.fullName}</p>
+                      <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+                        IMC {patient.bmi.toFixed(1)} · {patient.age} {t('patients.years')}
                       </p>
                     </div>
-                    <Badge variant={riskVariantMap[patient.riskLevel]}>{patient.riskLevel}</Badge>
+                    <Badge variant={riskVariantMap[patient.riskLevel]}>{t(`risk.${patient.riskLevel}`)}</Badge>
                   </div>
                 </button>
               ))
             ) : (
-              <p className="text-sm text-slate-500">No hay pacientes registrados.</p>
+              <p className="text-sm text-[var(--text-muted)]">{t('twins.noPatients')}</p>
             )}
           </div>
         </Card>
@@ -208,11 +207,8 @@ export function DigitalTwinsPage() {
               {summary && (
                 <>
                   <Card padding="lg">
-                    <CardHeader
-                      title="Evolución del estado"
-                      subtitle="Tendencia del score de salud en los últimos meses."
-                    />
-                    <div className="rounded-3xl border border-slate-100 p-4">
+                    <CardHeader title={t('twins.evolutionTitle')} subtitle={t('twins.evolutionSub')} />
+                    <div className="rounded-3xl border border-[var(--border)] p-4">
                       <EvolutionChart
                         data={summary.evolution.map((point) => ({
                           month: point.month,
@@ -224,13 +220,10 @@ export function DigitalTwinsPage() {
 
                   <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <Card padding="lg">
-                      <CardHeader
-                        title="Riesgos detectados"
-                        subtitle="Hallazgos informativos para seguimiento preventivo."
-                      />
-                      <ul className="space-y-3 text-sm text-slate-600">
+                      <CardHeader title={t('twins.risks')} subtitle={t('twins.risksSub')} />
+                      <ul className="space-y-3 text-sm text-[var(--text-muted)]">
                         {summary.risks.map((risk) => (
-                          <li key={risk} className="rounded-2xl bg-slate-50 px-4 py-3">
+                          <li key={risk} className="rounded-2xl bg-[var(--surface-muted)] px-4 py-3">
                             {risk}
                           </li>
                         ))}
@@ -238,13 +231,10 @@ export function DigitalTwinsPage() {
                     </Card>
 
                     <Card padding="lg">
-                      <CardHeader
-                        title="Recomendaciones preventivas"
-                        subtitle="Sugerencias de acompañamiento y autocuidado."
-                      />
-                      <ul className="space-y-3 text-sm text-slate-600">
+                      <CardHeader title={t('twins.recommendations')} subtitle={t('twins.recommendationsSub')} />
+                      <ul className="space-y-3 text-sm text-[var(--text-muted)]">
                         {summary.recommendations.map((recommendation) => (
-                          <li key={recommendation} className="rounded-2xl bg-slate-50 px-4 py-3">
+                          <li key={recommendation} className="rounded-2xl bg-[var(--surface-muted)] px-4 py-3">
                             {recommendation}
                           </li>
                         ))}
@@ -252,7 +242,7 @@ export function DigitalTwinsPage() {
                     </Card>
                   </div>
 
-                  <p className="rounded-2xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                  <p className="rounded-2xl border border-[var(--badge-warning-text)]/30 bg-[var(--badge-warning-bg)] px-4 py-3 text-sm text-[var(--badge-warning-text)]">
                     {summary.warning}
                   </p>
                 </>
@@ -260,7 +250,7 @@ export function DigitalTwinsPage() {
             </>
           ) : (
             <Card padding="lg">
-              <CardHeader title="Sin datos" subtitle="Selecciona un paciente para ver su gemela digital." />
+              <CardHeader title={t('noData')} subtitle={t('twins.noSelectionSub')} />
             </Card>
           )}
         </div>

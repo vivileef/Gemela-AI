@@ -50,9 +50,9 @@ export function DonutLegend({ data }: DonutChartProps) {
             className="h-3 w-3 rounded-full"
             style={{ backgroundColor: item.color }}
           />
-          <span className="text-slate-600">
+          <span className="text-[var(--text-muted)]">
             {item.name}{' '}
-            <span className="font-semibold text-slate-900">{item.value}%</span>
+            <span className="font-semibold text-[var(--text)]">{item.value}%</span>
           </span>
         </div>
       ))}

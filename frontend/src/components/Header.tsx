@@ -1,5 +1,6 @@
 import { Menu } from 'lucide-react';
 import { NotificationsMenu, ProfileMenu } from '@/components/HeaderMenus';
+import { useI18n } from '@/hooks/useI18n';
 import { useSettingsStore } from '@/stores/settings.store';
 
 interface HeaderProps {
@@ -10,6 +11,7 @@ interface HeaderProps {
 
 export function Header({ title, onMenuClick, actions }: HeaderProps) {
   const notificationsEnabled = useSettingsStore((s) => s.settings?.notifications ?? true);
+  const { t } = useI18n();
 
   return (
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface-elevated)]/95 px-4 backdrop-blur-xl sm:px-6">
@@ -17,7 +19,7 @@ export function Header({ title, onMenuClick, actions }: HeaderProps) {
         <button
           onClick={onMenuClick}
           className="rounded-xl border border-[var(--border)] p-2 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] lg:hidden"
-          aria-label="Abrir menú"
+          aria-label={t('openMenu')}
         >
           <Menu className="h-5 w-5" />
         </button>

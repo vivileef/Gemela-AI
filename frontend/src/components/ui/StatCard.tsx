@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/hooks/useI18n';
 import type { LucideIcon } from 'lucide-react';
 import { TrendingUp } from 'lucide-react';
 
@@ -19,6 +20,7 @@ export function StatCard({
   iconColor = 'text-primary-600',
   iconBg = 'bg-primary-50',
 }: StatCardProps) {
+  const { t } = useI18n();
   const isPositive = change >= 0;
 
   return (
@@ -38,7 +40,7 @@ export function StatCard({
             <TrendingUp className={cn('h-3.5 w-3.5', !isPositive && 'rotate-180')} />
             <span>
               {isPositive ? '+' : ''}
-              {change} este mes
+              {change} {t('thisMonth')}
             </span>
           </div>
         </div>

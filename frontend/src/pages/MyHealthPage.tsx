@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { formatDate } from '@/lib/utils';
 import { WellnessFormFields } from '@/components/wellness/WellnessFormFields';
 import { WellnessPanel } from '@/components/wellness/WellnessPanel';
+import { useI18n } from '@/hooks/useI18n';
 import { patientsService } from '@/services/patients.service';
 import type {
   Patient,
@@ -93,6 +94,7 @@ function patientToForm(patient: Patient): HealthFormState {
 }
 
 export function MyHealthPage() {
+  const { t } = useI18n();
   const [patient, setPatient] = useState<PatientSelfProfile | null>(null);
   const [form, setForm] = useState<HealthFormState | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -157,7 +159,7 @@ export function MyHealthPage() {
 
       setPatient(updated);
       setForm(patientToForm(updated));
-      setSuccess('Tu perfil clínico se actualizó correctamente.');
+      setSuccess(t('health.profileSaved'));
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'No fue posible guardar los cambios.');
     } finally {
@@ -173,7 +175,7 @@ export function MyHealthPage() {
     try {
       const updated = await patientsService.updateMyConsent(true);
       setPatient(updated);
-      setSuccess('Consentimiento de datos de salud registrado correctamente.');
+      setSuccess(t('health.consentSaved'));
     } catch (consentError) {
       setError(consentError instanceof Error ? consentError.message : 'No fue posible registrar el consentimiento.');
     } finally {
@@ -212,10 +214,7 @@ export function MyHealthPage() {
       ) : patient && form ? (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
           <Card padding="lg">
-            <CardHeader
-              title="Perfil clínico"
-              subtitle="Actualiza tus datos de salud. Los indicadores de riesgo los recalcula el sistema."
-            />
+            <CardHeader title={t('health.clinicalProfile')} subtitle={t('health.clinicalProfileSub')} />
             <form className="grid grid-cols-1 gap-4 md:grid-cols-2" onSubmit={(event) => void handleSave(event)}>
               <Input
                 label="Nombre completo"

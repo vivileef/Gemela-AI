@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { productivityService } from '@/services/productivity.service';
+import { persistLanguage } from '@/lib/i18n';
 import type { AppLanguage, AppTheme, UserSettings } from '@/types';
 
 interface SettingsState {
@@ -9,6 +10,7 @@ interface SettingsState {
   updateSettings: (patch: Partial<UserSettings>) => Promise<void>;
   applyTheme: (theme: AppTheme) => void;
   applyLanguage: (language: AppLanguage) => void;
+  setLanguageLocally: (language: AppLanguage) => void;
 }
 
 const defaultSettings: UserSettings = {
@@ -47,8 +49,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     applyThemeToDocument(theme);
   },
 
-  applyLanguage(_language) {
-    document.documentElement.lang = _language;
+  applyLanguage(language: AppLanguage) {
+    document.documentElement.lang = language;
+    persistLanguage(language);
+  },
+
+  setLanguageLocally(language: AppLanguage) {
+    const current = normalizeSettings(get().settings ?? defaultSettings);
+    set({ settings: { ...current, language } });
+    get().applyLanguage(language);
   },
 
   async loadSettings() {

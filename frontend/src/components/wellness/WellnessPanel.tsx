@@ -49,7 +49,7 @@ export function WellnessPanel({ profile, menstrualCycle }: WellnessPanelProps) {
             </div>
             <p className="mt-2 text-sm text-[var(--text-muted)]">
               {menstrualCycle.regular ? t('wellness.menstrualRegular') : t('wellness.menstrualIrregular')} ·{' '}
-              {menstrualCycle.cycleLength} días · Última: {menstrualCycle.lastPeriod}
+              {menstrualCycle.cycleLength} {t('wellness.days')} · {t('wellness.lastPeriod')}: {menstrualCycle.lastPeriod}
             </p>
           </div>
         ) : null}

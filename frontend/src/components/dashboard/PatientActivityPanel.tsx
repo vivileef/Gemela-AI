@@ -1,6 +1,7 @@
 import { Activity } from 'lucide-react';
 import { Badge, statusToBadgeVariant, statusToLabel } from '@/components/ui/Badge';
 import { DashboardEmptyState } from '@/components/dashboard/DashboardEmptyState';
+import { useI18n } from '@/hooks/useI18n';
 import { formatDate } from '@/lib/utils';
 import type { PatientRecentActivity } from '@/lib/patient-dashboard';
 
@@ -9,11 +10,13 @@ interface PatientActivityPanelProps {
 }
 
 export function PatientActivityPanel({ activities }: PatientActivityPanelProps) {
+  const { t, language } = useI18n();
+
   if (activities.length === 0) {
     return (
       <DashboardEmptyState
-        title="Sin actividad reciente"
-        description="Cuando actualices tu perfil o recibas reportes, aparecerán aquí."
+        title={t('dashboard.noActivity')}
+        description={t('dashboard.noActivityDesc')}
         icon={Activity}
       />
     );
@@ -27,7 +30,7 @@ export function PatientActivityPanel({ activities }: PatientActivityPanelProps) 
             <div className="flex items-start justify-between gap-3">
               <p className="text-sm font-semibold text-[var(--text)]">{activity.activity}</p>
               <Badge variant={statusToBadgeVariant(activity.status)}>
-                {statusToLabel(activity.status)}
+                {statusToLabel(activity.status, language)}
               </Badge>
             </div>
             <p className="mt-3 text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
@@ -41,9 +44,9 @@ export function PatientActivityPanel({ activities }: PatientActivityPanelProps) 
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-[var(--border)] text-left">
-              <th className="pb-3 pr-4 font-medium text-[var(--text-muted)]">Actividad</th>
-              <th className="pb-3 pr-4 font-medium text-[var(--text-muted)]">Fecha</th>
-              <th className="pb-3 font-medium text-[var(--text-muted)]">Estado</th>
+              <th className="pb-3 pr-4 font-medium text-[var(--text-muted)]">{t('activity.activity')}</th>
+              <th className="pb-3 pr-4 font-medium text-[var(--text-muted)]">{t('activity.date')}</th>
+              <th className="pb-3 font-medium text-[var(--text-muted)]">{t('activity.status')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border)]">
@@ -53,7 +56,7 @@ export function PatientActivityPanel({ activities }: PatientActivityPanelProps) 
                 <td className="py-3.5 pr-4 text-[var(--text-muted)]">{formatDate(activity.date)}</td>
                 <td className="py-3.5">
                   <Badge variant={statusToBadgeVariant(activity.status)}>
-                    {statusToLabel(activity.status)}
+                    {statusToLabel(activity.status, language)}
                   </Badge>
                 </td>
               </tr>

@@ -14,8 +14,8 @@ const sizeMap = {
 
 export function Logo({ size = 'md', variant = 'dark', showText = true }: LogoProps) {
   const s = sizeMap[size];
-  const textColor = variant === 'light' ? 'text-white' : 'text-slate-900';
-  const subColor = variant === 'light' ? 'text-primary-200' : 'text-slate-500';
+  const textColor = variant === 'light' ? 'text-white' : 'text-[var(--text)]';
+  const subColor = variant === 'light' ? 'text-primary-200' : 'text-[var(--text-muted)]';
 
   return (
     <div className="flex items-center gap-3">

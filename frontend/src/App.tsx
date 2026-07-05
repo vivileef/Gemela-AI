@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { AppRoutes } from '@/routes';
+import { readStoredLanguage } from '@/lib/i18n';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import type { AppTheme } from '@/types';
@@ -17,10 +18,12 @@ export default function App() {
   const token = useAuthStore((state) => state.token);
   const loadSettings = useSettingsStore((state) => state.loadSettings);
   const applyTheme = useSettingsStore((state) => state.applyTheme);
+  const applyLanguage = useSettingsStore((state) => state.applyLanguage);
 
   useEffect(() => {
     applyTheme(readStoredTheme() ?? 'dark');
-  }, [applyTheme]);
+    applyLanguage(readStoredLanguage());
+  }, [applyTheme, applyLanguage]);
 
   useEffect(() => {
     if (hasHydrated) {

@@ -25,6 +25,7 @@ import {
   patientsService,
 } from '@/services/patients.service';
 import { useAuthStore } from '@/stores/auth.store';
+import { useI18n } from '@/hooks/useI18n';
 import type { AiReport, Patient, PatientEvolutionPoint, RecentActivity, RiskSummaryItem } from '@/types';
 
 function getMonthKey(date: Date): string {
@@ -140,6 +141,7 @@ function buildRecentActivity(patients: Patient[], reports: AiReport[]): RecentAc
 
 export function DashboardPage() {
   const user = useAuthStore((state) => state.user);
+  const { t } = useI18n();
   const isClinicalUser = user?.role === 'admin' || user?.role === 'medico';
   const [patients, setPatients] = useState<Patient[]>([]);
   const [reports, setReports] = useState<AiReport[]>([]);
@@ -248,7 +250,7 @@ export function DashboardPage() {
 
   if (!isClinicalUser) {
     return (
-      <AppLayout title="Mi resumen">
+      <AppLayout title={t('page.mySummary')}>
         <PatientDashboardView />
       </AppLayout>
     );
@@ -259,16 +261,14 @@ export function DashboardPage() {
       <section className="mb-5 flex flex-col gap-3 lg:mb-7 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-[var(--text)] sm:text-2xl">
-            Resumen operativo
+            {t('dashboard.operationalTitle')}
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Vista general de pacientes, analisis y actividad reciente de GemelaAI.
-          </p>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">{t('dashboard.operationalSubtitle')}</p>
         </div>
 
         <span className="inline-flex h-fit items-center gap-2 self-start rounded-full border border-[var(--border)] bg-[var(--card-bg)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] sm:text-sm">
           <CalendarClock className="h-4 w-4 text-[var(--text-muted)]" />
-          {isLoading ? 'Actualizando...' : 'Datos actualizados'}
+          {isLoading ? t('updating') : t('dataUpdated')}
         </span>
       </section>
 
@@ -289,13 +289,13 @@ export function DashboardPage() {
         ) : (
           <>
             <StatCard
-              title="Pacientes registrados"
+              title={t('dashboard.patientsRegistered')}
               value={stats.patients.total}
               change={stats.patients.change}
               icon={Users}
             />
             <StatCard
-              title="Riesgos detectados"
+              title={t('dashboard.risksDetected')}
               value={stats.risks.total}
               change={stats.risks.change}
               icon={AlertTriangle}
@@ -303,7 +303,7 @@ export function DashboardPage() {
               iconBg="bg-amber-50"
             />
             <StatCard
-              title="Consultas realizadas"
+              title={t('dashboard.consultationsDone')}
               value={stats.consultations.total}
               change={stats.consultations.change}
               icon={Brain}
@@ -311,7 +311,7 @@ export function DashboardPage() {
               iconBg="bg-blue-50"
             />
             <StatCard
-              title="Reportes generados"
+              title={t('dashboard.reportsGenerated')}
               value={stats.reports.total}
               change={stats.reports.change}
               icon={FileText}
@@ -332,10 +332,10 @@ export function DashboardPage() {
           <>
             <Card padding="lg" className="h-full">
               <DashboardSectionHeader
-                title="Riesgos detectados"
-                subtitle="Distribucion actual por nivel de riesgo"
+                title={t('dashboard.risksDetected')}
+                subtitle={t('dashboard.riskDistributionSub')}
                 icon={ShieldAlert}
-                countLabel={`${stats.risks.total} casos`}
+                countLabel={`${stats.risks.total}`}
               />
               {patients.length ? (
                 <>
@@ -344,8 +344,8 @@ export function DashboardPage() {
                 </>
               ) : (
                 <DashboardEmptyState
-                  title="Sin pacientes registrados"
-                  description="Cuando registres pacientes, aqui veras el resumen de riesgos."
+                  title={t('dashboard.noPatientsRegistered')}
+                  description={t('dashboard.noPatientsRegisteredDesc')}
                   icon={ShieldAlert}
                 />
               )}
@@ -353,17 +353,17 @@ export function DashboardPage() {
 
             <Card padding="lg" className="h-full">
               <DashboardSectionHeader
-                title="Pacientes registrados"
-                subtitle="Evolucion mensual de los ultimos 6 meses"
+                title={t('dashboard.patientsRegistered')}
+                subtitle={t('dashboard.patientEvolutionSub')}
                 icon={Users}
-                countLabel={`${stats.patients.total} total`}
+                countLabel={`${stats.patients.total}`}
               />
               {patients.length ? (
                 <EvolutionChart data={patientEvolution} />
               ) : (
                 <DashboardEmptyState
-                  title="Aun no hay evolucion"
-                  description="Registra tu primer paciente para habilitar la evolucion historica."
+                  title={t('dashboard.noEvolutionYet')}
+                  description={t('dashboard.noEvolutionYetDesc')}
                   icon={Users}
                 />
               )}
@@ -374,16 +374,16 @@ export function DashboardPage() {
 
       <Card className="mt-6" padding="lg">
         <DashboardSectionHeader
-          title="Actividad reciente"
-          subtitle="Ultimas acciones relevantes en el sistema"
+          title={t('dashboard.recentActivityClinical')}
+          subtitle={t('dashboard.recentActivitySystemSub')}
           icon={Activity}
-          countLabel={`${recentActivities.length} eventos`}
+          countLabel={`${recentActivities.length} ${t('dashboard.events')}`}
         />
         {isLoading ? (
           <div className="space-y-3">
-            <div className="h-18 animate-pulse rounded-2xl bg-slate-100" />
-            <div className="h-18 animate-pulse rounded-2xl bg-slate-100" />
-            <div className="h-18 animate-pulse rounded-2xl bg-slate-100" />
+            <div className="h-18 animate-pulse rounded-2xl bg-[var(--surface-muted)]" />
+            <div className="h-18 animate-pulse rounded-2xl bg-[var(--surface-muted)]" />
+            <div className="h-18 animate-pulse rounded-2xl bg-[var(--surface-muted)]" />
           </div>
         ) : (
           <RecentActivityPanel activities={recentActivities} />

@@ -1,8 +1,9 @@
 import { useSettingsStore } from '@/stores/settings.store';
-import { t, type TranslationKey } from '@/lib/i18n';
+import { readStoredLanguage, t, type TranslationKey } from '@/lib/i18n';
 
 export function useI18n() {
-  const language = useSettingsStore((state) => state.settings?.language ?? 'es');
+  const storeLanguage = useSettingsStore((state) => state.settings?.language);
+  const language = storeLanguage ?? readStoredLanguage();
 
   return {
     language,

@@ -120,7 +120,7 @@ export function WellnessFormFields({ value, onChange }: WellnessFormFieldsProps)
             onClick={addBiomarker}
             className="text-xs font-medium text-primary-500 hover:text-primary-600"
           >
-            + Añadir
+            + {t('add')}
           </button>
         </div>
         <div className="space-y-2">

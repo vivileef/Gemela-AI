@@ -6,18 +6,14 @@ interface DashboardEmptyStateProps {
   icon: LucideIcon;
 }
 
-export function DashboardEmptyState({
-  title,
-  description,
-  icon: Icon,
-}: DashboardEmptyStateProps) {
+export function DashboardEmptyState({ title, description, icon: Icon }: DashboardEmptyStateProps) {
   return (
-    <div className="flex min-h-[180px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-6 text-center">
-      <span className="inline-flex rounded-xl border border-slate-200 bg-white p-2 text-slate-400">
+    <div className="flex min-h-[180px] flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)] px-6 text-center">
+      <span className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--card-bg)] p-2 text-[var(--text-muted)]">
         <Icon className="h-5 w-5" />
       </span>
-      <p className="mt-3 text-sm font-semibold text-slate-700">{title}</p>
-      <p className="mt-1 max-w-sm text-sm text-slate-500">{description}</p>
+      <p className="mt-3 text-sm font-semibold text-[var(--text)]">{title}</p>
+      <p className="mt-1 max-w-sm text-sm text-[var(--text-muted)]">{description}</p>
     </div>
   );
 }

@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 
 interface AuthLayoutProps {
   children: ReactNode;
 }
 
 export function AuthLayout({ children }: AuthLayoutProps) {
+  const { t } = useI18n();
+
   return (
-    <div className="flex min-h-screen">
-      {/* Panel izquierdo — branding */}
+    <div className="flex min-h-screen bg-[var(--app-bg)]">
       <div className="relative hidden w-1/2 overflow-hidden bg-gradient-to-br from-primary-800 via-primary-700 to-primary-900 lg:flex lg:flex-col lg:justify-between lg:p-12">
         <div
           className="absolute inset-0 opacity-10"
@@ -28,28 +30,20 @@ export function AuthLayout({ children }: AuthLayoutProps) {
             </div>
             <div>
               <p className="text-xl font-bold text-white">GemelaAI</p>
-              <p className="text-sm text-primary-200">Gemelas Digitales</p>
+              <p className="text-sm text-primary-200">{t('brand.tagline')}</p>
             </div>
           </div>
         </div>
 
         <div className="relative z-10">
-          <h2 className="text-3xl font-bold leading-tight text-white">
-            Inteligencia Artificial al servicio de la salud femenina
-          </h2>
-          <p className="mt-4 max-w-md text-primary-100">
-            Crea gemelos digitales de tus pacientes para análisis preventivos
-            informativos respaldados por IA.
-          </p>
+          <h2 className="text-3xl font-bold leading-tight text-white">{t('brand.hero')}</h2>
+          <p className="mt-4 max-w-md text-primary-100">{t('brand.description')}</p>
         </div>
 
-        <p className="relative z-10 text-xs text-primary-300">
-          © 2026 GemelaAI — Proyecto académico demostrativo
-        </p>
+        <p className="relative z-10 text-xs text-primary-300">{t('brand.copyright')}</p>
       </div>
 
-      {/* Panel derecho — formulario */}
-      <div className="flex w-full flex-col items-center justify-center bg-white px-6 py-12 lg:w-1/2">
+      <div className="flex w-full flex-col items-center justify-center bg-[var(--surface)] px-6 py-12 lg:w-1/2">
         <div className="w-full max-w-md">{children}</div>
       </div>
     </div>

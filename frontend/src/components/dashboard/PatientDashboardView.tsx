@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useI18n } from '@/hooks/useI18n';
 import {
   Activity,
   ArrowRight,
@@ -24,8 +25,6 @@ import {
   buildPatientHealthEvolution,
   buildPatientRecentActivity,
   filterUpcomingAppointments,
-  riskLabel,
-  statusLabel,
 } from '@/lib/patient-dashboard';
 import { getGreeting } from '@/lib/utils';
 import { aiService } from '@/services/ai.service';
@@ -52,15 +51,16 @@ function scoreVariant(score: number) {
   return 'danger' as const;
 }
 
-const quickActions = [
-  { label: 'Mi salud', path: '/my-health', icon: HeartPulse, description: 'Editar tu ficha clínica' },
-  { label: 'Mi gemela', path: '/digital-twins', icon: UserCircle, description: 'Ver tu gemela digital' },
-  { label: 'Reportes', path: '/reports', icon: FileText, description: 'Consultar análisis IA' },
-  { label: 'Mensajes', path: '/messages', icon: MessageSquare, description: 'Hablar con tu médico' },
-] as const;
+const quickActionKeys = [
+  { labelKey: 'dashboard.quickMyHealth' as const, path: '/my-health', icon: HeartPulse, descKey: 'dashboard.quickMyHealthDesc' as const },
+  { labelKey: 'dashboard.quickTwin' as const, path: '/digital-twins', icon: UserCircle, descKey: 'dashboard.quickTwinDesc' as const },
+  { labelKey: 'dashboard.quickReports' as const, path: '/reports', icon: FileText, descKey: 'dashboard.quickReportsDesc' as const },
+  { labelKey: 'dashboard.quickMessages' as const, path: '/messages', icon: MessageSquare, descKey: 'dashboard.quickMessagesDesc' as const },
+];
 
 export function PatientDashboardView() {
   const user = useAuthStore((state) => state.user);
+  const { t } = useI18n();
   const [profile, setProfile] = useState<Patient | null>(null);
   const [twinSummary, setTwinSummary] = useState<DigitalTwinSummary | null>(null);
   const [reports, setReports] = useState<AiReport[]>([]);
@@ -165,14 +165,12 @@ export function PatientDashboardView() {
           <h1 className="text-xl font-semibold tracking-tight text-[var(--text)] sm:text-2xl">
             {getGreeting()}, {user?.name?.split(' ')[0] ?? 'paciente'}
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Tu resumen personal de salud, gemela digital y seguimiento clínico.
-          </p>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">{t('dashboard.patientGreeting')}</p>
         </div>
 
         <span className="inline-flex h-fit items-center gap-2 self-start rounded-full border border-[var(--border)] bg-[var(--card-bg)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] sm:text-sm">
           <CalendarClock className="h-4 w-4 text-[var(--text-muted)]" />
-          {isLoading ? 'Actualizando...' : 'Datos actualizados'}
+          {isLoading ? t('updating') : t('dataUpdated')}
         </span>
       </section>
 
@@ -243,20 +241,20 @@ export function PatientDashboardView() {
       </section>
 
       <section className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {quickActions.map((action) => (
+        {quickActionKeys.map((action) => (
           <Link
             key={action.path}
             to={action.path}
             className="group rounded-[24px] border border-[var(--border)] bg-[var(--card-bg)] p-5 shadow-[var(--shadow-lg)] transition hover:border-primary-200 hover:shadow-md"
           >
             <div className="flex items-start justify-between gap-3">
-              <span className="rounded-2xl bg-primary-50 p-3 text-primary-600">
+              <span className="rounded-2xl bg-primary-500/10 p-3 text-primary-600">
                 <action.icon className="h-5 w-5" />
               </span>
               <ArrowRight className="h-4 w-4 text-[var(--text-muted)] transition group-hover:text-primary-500" />
             </div>
-            <p className="mt-4 text-sm font-semibold text-[var(--text)]">{action.label}</p>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">{action.description}</p>
+            <p className="mt-4 text-sm font-semibold text-[var(--text)]">{t(action.labelKey)}</p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">{t(action.descKey)}</p>
           </Link>
         ))}
       </section>
@@ -271,17 +269,17 @@ export function PatientDashboardView() {
           <>
             <Card padding="lg" className="h-full">
               <DashboardSectionHeader
-                title="Evolución de salud"
-                subtitle="Puntuación según reportes IA o gemela digital"
+                title={t('dashboard.healthEvolution')}
+                subtitle={t('dashboard.healthEvolutionSub')}
                 icon={Sparkles}
-                countLabel={displayHealthScore !== null ? `${displayHealthScore}/100` : 'Sin datos'}
+                countLabel={displayHealthScore !== null ? `${displayHealthScore}/100` : t('noData')}
               />
               {healthEvolution.length ? (
                 <HealthScoreChart data={healthEvolution} />
               ) : (
                 <DashboardEmptyState
-                  title="Sin evolución registrada"
-                  description="Cuando tengas reportes IA, verás tu progreso aquí."
+                  title={t('dashboard.noEvolution')}
+                  description={t('dashboard.noEvolutionDesc')}
                   icon={Sparkles}
                 />
               )}
@@ -289,19 +287,19 @@ export function PatientDashboardView() {
 
             <Card padding="lg" className="h-full">
               <DashboardSectionHeader
-                title="Estado de tu gemela"
-                subtitle="Resumen de tu gemela digital"
+                title={t('dashboard.twinState')}
+                subtitle={t('dashboard.twinStateSub')}
                 icon={UserCircle}
-                countLabel={twinSummary ? twinSummary.state : 'Sin datos'}
+                countLabel={twinSummary ? twinSummary.state : t('noData')}
               />
               {profile && twinSummary ? (
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={riskVariant(profile.riskLevel)}>
-                      Riesgo {riskLabel(profile.riskLevel)}
+                      {t('dashboard.risk')} {t(`risk.${profile.riskLevel}`)}
                     </Badge>
                     <Badge variant={statusVariant(profile.status)}>
-                      {statusLabel(profile.status)}
+                      {t(`patientStatus.${profile.status}`)}
                     </Badge>
                     {displayHealthScore !== null ? (
                       <Badge variant={scoreVariant(displayHealthScore)}>{displayHealthScore}/100</Badge>
@@ -310,7 +308,7 @@ export function PatientDashboardView() {
                   <p className="text-sm leading-relaxed text-[var(--text-muted)]">{twinSummary.state}</p>
                   {twinSummary.recommendations[0] ? (
                     <p className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm text-[var(--text-muted)]">
-                      <span className="font-medium text-[var(--text)]">Recomendación: </span>
+                      <span className="font-medium text-[var(--text)]">{t('dashboard.recommendation')} </span>
                       {twinSummary.recommendations[0]}
                     </p>
                   ) : null}
@@ -318,13 +316,13 @@ export function PatientDashboardView() {
                     to="/digital-twins"
                     className="inline-flex items-center justify-center rounded-[var(--radius-button)] bg-primary-50 px-3 py-1.5 text-sm font-medium text-primary-700 transition hover:bg-primary-100"
                   >
-                    Ver mi gemela digital
+                    {t('dashboard.viewTwin')}
                   </Link>
                 </div>
               ) : (
                 <DashboardEmptyState
-                  title="Gemela no disponible"
-                  description="Completa tu perfil clínico para activar tu gemela digital."
+                  title={t('dashboard.twinUnavailable')}
+                  description={t('dashboard.twinUnavailableDesc')}
                   icon={UserCircle}
                 />
               )}
@@ -336,10 +334,10 @@ export function PatientDashboardView() {
       <section className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         <Card padding="lg" className="h-full">
           <DashboardSectionHeader
-            title="Último reporte IA"
-            subtitle="Análisis más reciente de tu salud"
+            title={t('dashboard.latestReport')}
+            subtitle={t('dashboard.latestReportSub')}
             icon={FileText}
-            countLabel={stats?.latestReport ? 'Disponible' : 'Pendiente'}
+            countLabel={stats?.latestReport ? t('dashboard.available') : t('dashboard.pending')}
           />
           {isLoading ? (
             <div className="h-28 animate-pulse rounded-2xl bg-[var(--surface-muted)]" />
@@ -358,13 +356,13 @@ export function PatientDashboardView() {
                 to="/reports"
                 className="inline-flex items-center justify-center rounded-[var(--radius-button)] bg-primary-50 px-3 py-1.5 text-sm font-medium text-primary-700 transition hover:bg-primary-100"
               >
-                Ver todos los reportes
+                {t('dashboard.viewReports')}
               </Link>
             </div>
           ) : (
             <DashboardEmptyState
-              title="Aún no hay reportes"
-              description="Tu médico generará el primer análisis IA cuando corresponda."
+              title={t('dashboard.noReports')}
+              description={t('dashboard.noReportsDesc')}
               icon={FileText}
             />
           )}
@@ -372,10 +370,10 @@ export function PatientDashboardView() {
 
         <Card padding="lg" className="h-full">
           <DashboardSectionHeader
-            title="Próximas citas"
-            subtitle="Agenda de seguimiento médico"
+            title={t('dashboard.upcomingAppointments')}
+            subtitle={t('dashboard.upcomingAppointmentsSub')}
             icon={CalendarClock}
-            countLabel={upcomingAppointment ? 'Programada' : 'Sin citas'}
+            countLabel={upcomingAppointment ? t('dashboard.scheduled') : t('dashboard.noAppointments')}
           />
           {isLoading ? (
             <div className="h-28 animate-pulse rounded-2xl bg-[var(--surface-muted)]" />
@@ -397,21 +395,21 @@ export function PatientDashboardView() {
                 to="/calendar"
                 className="inline-flex items-center justify-center rounded-[var(--radius-button)] bg-primary-50 px-3 py-1.5 text-sm font-medium text-primary-700 transition hover:bg-primary-100"
               >
-                Ver calendario completo
+                {t('dashboard.viewCalendar')}
               </Link>
             </div>
           ) : (
             <>
               <DashboardEmptyState
-                title="Sin citas próximas"
-                description="Cuando tu médico programe una cita, aparecerá aquí."
+                title={t('dashboard.noAppointmentsTitle')}
+                description={t('dashboard.noAppointmentsDesc')}
                 icon={CalendarClock}
               />
               <Link
                 to="/messages"
-                className="mt-4 inline-flex items-center justify-center rounded-[var(--radius-button)] bg-primary-50 px-3 py-1.5 text-sm font-medium text-primary-700 transition hover:bg-primary-100"
+                className="mt-4 inline-flex items-center justify-center rounded-[var(--radius-button)] bg-primary-500/10 px-3 py-1.5 text-sm font-medium text-primary-600 transition hover:bg-primary-500/20 dark:text-primary-300"
               >
-                Ir a mensajes
+                {t('dashboard.goMessages')}
               </Link>
             </>
           )}
@@ -420,16 +418,16 @@ export function PatientDashboardView() {
 
       <Card className="mt-6" padding="lg">
         <DashboardSectionHeader
-          title="Tu actividad reciente"
-          subtitle="Historial, reportes y actualizaciones de perfil"
+          title={t('dashboard.recentActivity')}
+          subtitle={t('dashboard.recentActivitySub')}
           icon={Activity}
-          countLabel={`${recentActivities.length} eventos`}
+          countLabel={`${recentActivities.length} ${t('dashboard.events')}`}
         />
         {isLoading ? (
           <div className="space-y-3">
-            <div className="h-18 animate-pulse rounded-2xl bg-slate-100" />
-            <div className="h-18 animate-pulse rounded-2xl bg-slate-100" />
-            <div className="h-18 animate-pulse rounded-2xl bg-slate-100" />
+            <div className="h-18 animate-pulse rounded-2xl bg-[var(--surface-muted)]" />
+            <div className="h-18 animate-pulse rounded-2xl bg-[var(--surface-muted)]" />
+            <div className="h-18 animate-pulse rounded-2xl bg-[var(--surface-muted)]" />
           </div>
         ) : (
           <PatientActivityPanel activities={recentActivities} />
