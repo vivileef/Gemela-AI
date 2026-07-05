@@ -9,8 +9,17 @@ import { Input } from '@/components/ui/Input';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatDate } from '@/lib/utils';
+import { WellnessFormFields } from '@/components/wellness/WellnessFormFields';
+import { WellnessPanel } from '@/components/wellness/WellnessPanel';
 import { patientsService } from '@/services/patients.service';
-import type { Patient, PatientRiskLevel, PatientSelfProfile, PatientStatus } from '@/types';
+import type {
+  Patient,
+  PatientRiskLevel,
+  PatientSelfProfile,
+  PatientStatus,
+  PatientWellnessProfile,
+} from '@/types';
+import { DEFAULT_WELLNESS_PROFILE } from '@/types';
 
 interface HealthFormState {
   fullName: string;
@@ -26,6 +35,7 @@ interface HealthFormState {
   cycleLength: string;
   pregnancies: string;
   observations: string;
+  wellness: PatientWellnessProfile;
 }
 
 const fieldClass =
@@ -78,6 +88,7 @@ function patientToForm(patient: Patient): HealthFormState {
     cycleLength: String(patient.menstrualCycle.cycleLength),
     pregnancies: String(patient.pregnancies),
     observations: patient.observations,
+    wellness: patient.wellnessProfile ?? DEFAULT_WELLNESS_PROFILE,
   };
 }
 
@@ -141,6 +152,7 @@ export function MyHealthPage() {
         },
         pregnancies: Number(form.pregnancies),
         observations: form.observations.trim(),
+        wellnessProfile: form.wellness,
       });
 
       setPatient(updated);
@@ -183,7 +195,7 @@ export function MyHealthPage() {
   }
 
   return (
-    <AppLayout title="Mi salud">
+    <AppLayout>
       <PageErrorBanner error={error} onRetry={() => void loadProfile()} />
 
       {success && (
@@ -308,6 +320,10 @@ export function MyHealthPage() {
                   className={fieldClass}
                 />
               </label>
+              <WellnessFormFields
+                value={form.wellness}
+                onChange={(wellness) => setForm({ ...form, wellness })}
+              />
               <div className="md:col-span-2">
                 <Button type="submit" isLoading={isSaving}>
                   <Save className="h-4 w-4" />
@@ -418,6 +434,8 @@ export function MyHealthPage() {
                 </p>
               ) : null}
             </Card>
+
+            <WellnessPanel profile={patient.wellnessProfile ?? DEFAULT_WELLNESS_PROFILE} menstrualCycle={patient.menstrualCycle} />
 
             <Card padding="lg">
               <CardHeader title="Indicadores" />

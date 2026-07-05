@@ -124,7 +124,7 @@ export function NotificationsMenu() {
             </DropdownItem>
           ))
         ) : (
-          <p className="px-4 py-3 text-sm text-[var(--text-muted)]">No hay notificaciones pendientes.</p>
+          <p className="px-4 py-3 text-sm text-[var(--text-muted)]">{t('noNotifications', language)}</p>
         )}
       </div>
     </DropdownMenu>
@@ -213,7 +213,7 @@ export function ProfileMenu() {
           navigate(user.role === 'paciente' ? '/my-health' : '/settings');
         }}
       >
-        Editar perfil
+        {t('profile.edit', language)}
       </DropdownItem>
 
       <DropdownItem

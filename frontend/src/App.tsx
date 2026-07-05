@@ -2,6 +2,14 @@ import { useEffect } from 'react';
 import { AppRoutes } from '@/routes';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
+import type { AppTheme } from '@/types';
+
+const THEME_STORAGE_KEY = 'gemela-theme';
+
+function readStoredTheme(): AppTheme | null {
+  const stored = localStorage.getItem(THEME_STORAGE_KEY);
+  return stored === 'light' || stored === 'dark' ? stored : null;
+}
 
 export default function App() {
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
@@ -11,7 +19,7 @@ export default function App() {
   const applyTheme = useSettingsStore((state) => state.applyTheme);
 
   useEffect(() => {
-    applyTheme('dark');
+    applyTheme(readStoredTheme() ?? 'dark');
   }, [applyTheme]);
 
   useEffect(() => {

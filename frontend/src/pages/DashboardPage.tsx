@@ -255,19 +255,19 @@ export function DashboardPage() {
   }
 
   return (
-    <AppLayout title="Dashboard">
+    <AppLayout>
       <section className="mb-5 flex flex-col gap-3 lg:mb-7 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
+          <h1 className="text-xl font-semibold tracking-tight text-[var(--text)] sm:text-2xl">
             Resumen operativo
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
             Vista general de pacientes, analisis y actividad reciente de GemelaAI.
           </p>
         </div>
 
-        <span className="inline-flex h-fit items-center gap-2 self-start rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 sm:text-sm">
-          <CalendarClock className="h-4 w-4 text-slate-400" />
+        <span className="inline-flex h-fit items-center gap-2 self-start rounded-full border border-[var(--border)] bg-[var(--card-bg)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] sm:text-sm">
+          <CalendarClock className="h-4 w-4 text-[var(--text-muted)]" />
           {isLoading ? 'Actualizando...' : 'Datos actualizados'}
         </span>
       </section>

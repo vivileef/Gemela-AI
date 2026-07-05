@@ -12,7 +12,12 @@ const requestStore = new Map<string, RateLimitEntry>();
 
 export const createRateLimiter = (windowMs = env.RATE_LIMIT_WINDOW_MS, max = env.RATE_LIMIT_MAX) => {
   return (req: Request, res: Response, next: NextFunction): void => {
-    const key = `${req.ip ?? 'unknown'}:${req.path}`;
+    if (env.NODE_ENV === 'development' || env.NODE_ENV === 'test') {
+      next();
+      return;
+    }
+
+    const key = req.auth?.userProfileId ?? req.ip ?? 'unknown';
     const now = Date.now();
     const currentEntry = requestStore.get(key);
 

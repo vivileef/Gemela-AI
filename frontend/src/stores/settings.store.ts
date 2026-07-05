@@ -26,6 +26,8 @@ const defaultSettings: UserSettings = {
 function applyThemeToDocument(theme: AppTheme) {
   document.documentElement.dataset.theme = theme;
   document.documentElement.classList.toggle('dark', theme === 'dark');
+  document.documentElement.style.colorScheme = theme;
+  localStorage.setItem('gemela-theme', theme);
 }
 
 function normalizeSettings(settings: UserSettings): UserSettings {

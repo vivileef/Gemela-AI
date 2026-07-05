@@ -162,16 +162,16 @@ export function PatientDashboardView() {
     <>
       <section className="mb-5 flex flex-col gap-3 lg:mb-7 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
+          <h1 className="text-xl font-semibold tracking-tight text-[var(--text)] sm:text-2xl">
             {getGreeting()}, {user?.name?.split(' ')[0] ?? 'paciente'}
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
             Tu resumen personal de salud, gemela digital y seguimiento clínico.
           </p>
         </div>
 
-        <span className="inline-flex h-fit items-center gap-2 self-start rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 sm:text-sm">
-          <CalendarClock className="h-4 w-4 text-slate-400" />
+        <span className="inline-flex h-fit items-center gap-2 self-start rounded-full border border-[var(--border)] bg-[var(--card-bg)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] sm:text-sm">
+          <CalendarClock className="h-4 w-4 text-[var(--text-muted)]" />
           {isLoading ? 'Actualizando...' : 'Datos actualizados'}
         </span>
       </section>
@@ -247,16 +247,16 @@ export function PatientDashboardView() {
           <Link
             key={action.path}
             to={action.path}
-            className="group rounded-[24px] border border-slate-200/80 bg-white p-5 shadow-[0_10px_30px_rgba(15,23,42,0.04)] transition hover:border-primary-200 hover:shadow-md"
+            className="group rounded-[24px] border border-[var(--border)] bg-[var(--card-bg)] p-5 shadow-[var(--shadow-lg)] transition hover:border-primary-200 hover:shadow-md"
           >
             <div className="flex items-start justify-between gap-3">
               <span className="rounded-2xl bg-primary-50 p-3 text-primary-600">
                 <action.icon className="h-5 w-5" />
               </span>
-              <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:text-primary-500" />
+              <ArrowRight className="h-4 w-4 text-[var(--text-muted)] transition group-hover:text-primary-500" />
             </div>
-            <p className="mt-4 text-sm font-semibold text-slate-900">{action.label}</p>
-            <p className="mt-1 text-xs text-slate-500">{action.description}</p>
+            <p className="mt-4 text-sm font-semibold text-[var(--text)]">{action.label}</p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">{action.description}</p>
           </Link>
         ))}
       </section>
@@ -307,10 +307,10 @@ export function PatientDashboardView() {
                       <Badge variant={scoreVariant(displayHealthScore)}>{displayHealthScore}/100</Badge>
                     ) : null}
                   </div>
-                  <p className="text-sm leading-relaxed text-slate-600">{twinSummary.state}</p>
+                  <p className="text-sm leading-relaxed text-[var(--text-muted)]">{twinSummary.state}</p>
                   {twinSummary.recommendations[0] ? (
-                    <p className="rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-sm text-slate-600">
-                      <span className="font-medium text-slate-800">Recomendación: </span>
+                    <p className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm text-[var(--text-muted)]">
+                      <span className="font-medium text-[var(--text)]">Recomendación: </span>
                       {twinSummary.recommendations[0]}
                     </p>
                   ) : null}
@@ -342,18 +342,18 @@ export function PatientDashboardView() {
             countLabel={stats?.latestReport ? 'Disponible' : 'Pendiente'}
           />
           {isLoading ? (
-            <div className="h-28 animate-pulse rounded-2xl bg-slate-100" />
+            <div className="h-28 animate-pulse rounded-2xl bg-[var(--surface-muted)]" />
           ) : stats?.latestReport ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={scoreVariant(stats.latestReport.healthScore)}>
                   {stats.latestReport.healthScore}/100
                 </Badge>
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-[var(--text-muted)]">
                   {new Date(stats.latestReport.createdAt).toLocaleDateString('es-ES')}
                 </span>
               </div>
-              <p className="text-sm leading-relaxed text-slate-600">{stats.latestReport.summary}</p>
+              <p className="text-sm leading-relaxed text-[var(--text-muted)]">{stats.latestReport.summary}</p>
               <Link
                 to="/reports"
                 className="inline-flex items-center justify-center rounded-[var(--radius-button)] bg-primary-50 px-3 py-1.5 text-sm font-medium text-primary-700 transition hover:bg-primary-100"
@@ -378,18 +378,18 @@ export function PatientDashboardView() {
             countLabel={upcomingAppointment ? 'Programada' : 'Sin citas'}
           />
           {isLoading ? (
-            <div className="h-28 animate-pulse rounded-2xl bg-slate-100" />
+            <div className="h-28 animate-pulse rounded-2xl bg-[var(--surface-muted)]" />
           ) : upcomingAppointment ? (
             <div className="space-y-4">
               <div>
-                <p className="text-sm font-semibold text-slate-900">{upcomingAppointment.title}</p>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="text-sm font-semibold text-[var(--text)]">{upcomingAppointment.title}</p>
+                <p className="mt-1 text-sm text-[var(--text-muted)]">
                   {upcomingAppointment.date} · {upcomingAppointment.time}
                 </p>
               </div>
-              <p className="text-sm text-slate-600">{upcomingAppointment.location}</p>
+              <p className="text-sm text-[var(--text-muted)]">{upcomingAppointment.location}</p>
               {upcomingAppointment.notes ? (
-                <p className="rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-sm text-slate-600">
+                <p className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm text-[var(--text-muted)]">
                   {upcomingAppointment.notes}
                 </p>
               ) : null}

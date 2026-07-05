@@ -12,9 +12,12 @@ import {
   Users,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { NAV_LABEL_KEYS } from '@/lib/i18n';
+import { useI18n } from '@/hooks/useI18n';
 import { getNavItemsForRole } from '@/lib/roles';
 import { Logo } from '@/components/Logo';
 import { useAuthStore } from '@/stores/auth.store';
+import { useSettingsStore } from '@/stores/settings.store';
 
 const ICONS = {
   LayoutDashboard,
@@ -37,6 +40,8 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const isLoading = useAuthStore((s) => s.isLoading);
+  const theme = useSettingsStore((s) => s.settings?.theme ?? 'dark');
+  const { t: translate } = useI18n();
   const navigate = useNavigate();
   const navItems = getNavItemsForRole(user?.role);
 
@@ -53,12 +58,12 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         )}
       >
         <div className="flex h-16 items-center border-b border-[var(--border)] px-5">
-          <Logo variant="light" size="sm" />
+          <Logo variant={theme === 'dark' ? 'light' : 'dark'} size="sm" />
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           <ul className="space-y-1">
-            {navItems.map(({ label, path, icon }) => {
+            {navItems.map(({ path, icon }) => {
               const Icon = ICONS[icon];
               return (
                 <li key={path}>
@@ -75,7 +80,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                     }
                   >
                     <Icon className="h-5 w-5 shrink-0" />
-                    {label}
+                    {translate(NAV_LABEL_KEYS[path] ?? 'nav.dashboard')}
                   </NavLink>
                 </li>
               );
@@ -87,7 +92,13 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           <div className="border-t border-[var(--border)] p-3">
             <div className="rounded-xl bg-[var(--surface-muted)] px-3 py-2.5">
               <p className="truncate text-sm font-medium text-[var(--text)]">{user.name}</p>
-              <p className="truncate text-xs capitalize text-[var(--text-muted)]">{user.role}</p>
+              <p className="truncate text-xs capitalize text-[var(--text-muted)]">
+                {user.role === 'paciente'
+                  ? translate('role.paciente')
+                  : user.role === 'medico'
+                    ? translate('role.medico')
+                    : translate('role.admin')}
+              </p>
             </div>
             <button
               type="button"
@@ -99,7 +110,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2 text-sm text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-60"
             >
               <LogOut className="h-4 w-4" />
-              Salir
+              {translate('exit')}
             </button>
           </div>
         )}

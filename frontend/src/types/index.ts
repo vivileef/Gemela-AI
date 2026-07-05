@@ -95,6 +95,36 @@ export interface PatientMenstrualCycle {
   cycleLength: number;
 }
 
+export interface PatientBiomarker {
+  label: string;
+  value: string;
+  unit?: string;
+  measuredAt?: string;
+}
+
+export type SleepQuality = 'poor' | 'fair' | 'good' | 'excellent';
+export type EmotionalState = 'low' | 'balanced' | 'elevated';
+
+export interface PatientWellnessProfile {
+  sleepHours: number;
+  sleepQuality: SleepQuality;
+  wellbeingScore: number;
+  emotionalState: EmotionalState;
+  hormonalHealth: string;
+  preventionPlan: string;
+  biomarkers: PatientBiomarker[];
+}
+
+export const DEFAULT_WELLNESS_PROFILE: PatientWellnessProfile = {
+  sleepHours: 7,
+  sleepQuality: 'good',
+  wellbeingScore: 7,
+  emotionalState: 'balanced',
+  hormonalHealth: '',
+  preventionPlan: '',
+  biomarkers: [],
+};
+
 export interface CareTeamMember {
   id: string;
   name: string;
@@ -121,6 +151,7 @@ export interface Patient {
   riskLevel: PatientRiskLevel;
   status: PatientStatus;
   history: MedicalHistoryEntry[];
+  wellnessProfile: PatientWellnessProfile;
   createdAt: string;
   updatedAt: string;
 }

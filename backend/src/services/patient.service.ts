@@ -12,7 +12,7 @@ import type {
   UpdatePatientInput,
   UpdateSelfPatientInput,
 } from '../dto/patient.dto';
-import { CURRENT_CONSENT_VERSION } from '../dto/patient.dto';
+import { CURRENT_CONSENT_VERSION, wellnessProfileSchema } from '../dto/patient.dto';
 import type { PatientAiInput } from '../dto/ai.dto';
 import { HttpError } from '../utils/http-error';
 import type { PatientRecord } from '../repositories/db.types';
@@ -100,6 +100,9 @@ export class PatientService {
     const patient = await this.patientRepository.update(patientId, {
       ...input,
       ...metrics,
+      wellnessProfile: input.wellnessProfile
+        ? wellnessProfileSchema.parse({ ...existing.wellnessProfile, ...input.wellnessProfile })
+        : undefined,
     });
 
     return this.mapToDto(patient);
@@ -120,6 +123,9 @@ export class PatientService {
       contactEmail: existing.contactEmail ?? undefined,
       ...metrics,
       profileCompleted: input.profileCompleted ?? existing.profileCompleted,
+      wellnessProfile: input.wellnessProfile
+        ? wellnessProfileSchema.parse({ ...existing.wellnessProfile, ...input.wellnessProfile })
+        : undefined,
     });
 
     return this.mapToSelfDto(patient);
@@ -532,6 +538,7 @@ export class PatientService {
         title: entry.title,
         notes: entry.notes,
       })),
+      wellnessProfile: wellnessProfileSchema.parse(patient.wellnessProfile),
       createdAt: patient.createdAt.toISOString(),
       updatedAt: patient.updatedAt.toISOString(),
     };

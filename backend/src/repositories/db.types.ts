@@ -71,6 +71,21 @@ export interface MedicalHistoryRecord {
   createdAt: Date;
 }
 
+export interface WellnessProfileRecord {
+  sleepHours: number;
+  sleepQuality: 'poor' | 'fair' | 'good' | 'excellent';
+  wellbeingScore: number;
+  emotionalState: 'low' | 'balanced' | 'elevated';
+  hormonalHealth: string;
+  preventionPlan: string;
+  biomarkers: {
+    label: string;
+    value: string;
+    unit?: string;
+    measuredAt?: string;
+  }[];
+}
+
 export interface PatientRecord {
   id: string;
   ownerUserProfileId: string;
@@ -96,6 +111,7 @@ export interface PatientRecord {
   healthDataConsent: boolean;
   healthDataConsentAt: Date | null;
   healthDataConsentVersion: string;
+  wellnessProfile: WellnessProfileRecord;
   riskLevel: 'low' | 'medium' | 'high';
   status: 'stable' | 'monitoring' | 'attention';
   history: MedicalHistoryRecord[];

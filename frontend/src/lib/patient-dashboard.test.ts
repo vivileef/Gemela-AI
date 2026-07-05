@@ -6,6 +6,7 @@ import {
   filterUpcomingAppointments,
 } from './patient-dashboard';
 import type { AiReport, Patient } from '@/types';
+import { DEFAULT_WELLNESS_PROFILE } from '@/types';
 
 const basePatient: Patient = {
   id: 'patient-1',
@@ -33,6 +34,7 @@ const basePatient: Patient = {
       notes: 'Control rutinario',
     },
   ],
+  wellnessProfile: DEFAULT_WELLNESS_PROFILE,
   createdAt: '2026-01-10T10:00:00.000Z',
   updatedAt: '2026-06-20T10:00:00.000Z',
 };

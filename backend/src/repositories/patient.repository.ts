@@ -1,9 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { MedicalHistoryRecord, PatientRecord } from './db.types';
 import type { AddHistoryEntryInput, CreatePatientInput, UpdatePatientInput } from '../dto/patient.dto';
+import { DEFAULT_WELLNESS_PROFILE, wellnessProfileSchema } from '../dto/patient.dto';
+import type { WellnessProfileRecord } from './db.types';
 
 const PATIENT_SELECT_FIELDS =
-  'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, profile_completed, health_data_consent, health_data_consent_at, health_data_consent_version, created_at, updated_at';
+  'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, profile_completed, health_data_consent, health_data_consent_at, health_data_consent_version, wellness_profile, created_at, updated_at';
 
 type PatientRow = {
   id: string;
@@ -28,6 +30,7 @@ type PatientRow = {
   health_data_consent: boolean;
   health_data_consent_at: string | null;
   health_data_consent_version: string;
+  wellness_profile: unknown;
   created_at: string;
   updated_at: string;
 };
@@ -41,6 +44,11 @@ type HistoryRow = {
   notes: string;
   created_at: string;
 };
+
+function asWellnessProfile(value: unknown): WellnessProfileRecord {
+  const parsed = wellnessProfileSchema.safeParse(value);
+  return parsed.success ? parsed.data : DEFAULT_WELLNESS_PROFILE;
+}
 
 export class PatientRepository {
   constructor(private readonly supabase: SupabaseClient) {}
@@ -188,6 +196,7 @@ export class PatientRepository {
         risk_level: input.riskLevel,
         status: input.status,
         profile_completed: input.profileCompleted ?? false,
+        wellness_profile: asWellnessProfile(input.wellnessProfile),
       })
       .select(
         PATIENT_SELECT_FIELDS,
@@ -208,6 +217,7 @@ export class PatientRepository {
       riskLevel: string;
       status: string;
       profileCompleted?: boolean;
+      wellnessProfile?: WellnessProfileRecord;
     },
   ): Promise<PatientRecord> {
     const { data, error } = await this.supabase
@@ -229,6 +239,7 @@ export class PatientRepository {
         risk_level: input.riskLevel,
         status: input.status,
         ...(input.profileCompleted !== undefined ? { profile_completed: input.profileCompleted } : {}),
+        ...(input.wellnessProfile !== undefined ? { wellness_profile: input.wellnessProfile } : {}),
       })
       .eq('id', id)
       .select(
@@ -317,6 +328,7 @@ export class PatientRepository {
       healthDataConsent: row.health_data_consent,
       healthDataConsentAt: row.health_data_consent_at ? new Date(row.health_data_consent_at) : null,
       healthDataConsentVersion: row.health_data_consent_version,
+      wellnessProfile: asWellnessProfile(row.wellness_profile),
       riskLevel: row.risk_level as PatientRecord['riskLevel'],
       status: row.status as PatientRecord['status'],
       history,

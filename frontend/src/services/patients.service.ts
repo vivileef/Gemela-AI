@@ -1,6 +1,12 @@
 import { apiFetch, ApiError } from '@/lib/api';
 import { getAuthToken, mapServiceError } from '@/services/service.utils';
-import type { DigitalTwinSummary, HistoryCategory, Patient, PatientSelfProfile } from '@/types';
+import type {
+  DigitalTwinSummary,
+  HistoryCategory,
+  Patient,
+  PatientSelfProfile,
+  PatientWellnessProfile,
+} from '@/types';
 
 export class PatientsServiceError extends Error {
   constructor(message: string) {
@@ -26,6 +32,7 @@ interface PatientInput {
   pregnancies: number;
   observations: string;
   contactEmail?: string;
+  wellnessProfile?: PatientWellnessProfile;
 }
 
 type SelfPatientInput = Omit<PatientInput, 'contactEmail'> & {

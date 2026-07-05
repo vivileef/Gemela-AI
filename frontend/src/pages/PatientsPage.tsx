@@ -10,8 +10,11 @@ import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { Skeleton, StatCardSkeleton } from '@/components/ui/Skeleton';
 import { formatDate } from '@/lib/utils';
 import { PatientTwinExplorer } from '@/components/digital-twin';
-import { patientsService } from '@/services/patients.service';
-import type { HistoryCategory, Patient, PatientRiskLevel, PatientStatus } from '@/types';
+import { WellnessFormFields } from '@/components/wellness/WellnessFormFields';
+import { WellnessPanel } from '@/components/wellness/WellnessPanel';
+import { PATIENTS_CHANGED_EVENT, patientsService } from '@/services/patients.service';
+import type { HistoryCategory, Patient, PatientRiskLevel, PatientStatus, PatientWellnessProfile } from '@/types';
+import { DEFAULT_WELLNESS_PROFILE } from '@/types';
 
 interface PatientFormState {
   fullName: string;
@@ -28,6 +31,7 @@ interface PatientFormState {
   pregnancies: string;
   observations: string;
   contactEmail: string;
+  wellness: PatientWellnessProfile;
 }
 
 interface HistoryFormState {
@@ -55,6 +59,7 @@ const emptyPatientForm = (): PatientFormState => ({
   pregnancies: '0',
   observations: '',
   contactEmail: '',
+  wellness: { ...DEFAULT_WELLNESS_PROFILE },
 });
 
 const emptyHistoryForm = (): HistoryFormState => ({
@@ -103,6 +108,13 @@ export function PatientsPage() {
 
   useEffect(() => {
     void loadPatients();
+
+    const refresh = () => {
+      void loadPatients(false);
+    };
+
+    window.addEventListener(PATIENTS_CHANGED_EVENT, refresh);
+    return () => window.removeEventListener(PATIENTS_CHANGED_EVENT, refresh);
   }, []);
 
   const selectedPatient = useMemo(
@@ -143,6 +155,7 @@ export function PatientsPage() {
       pregnancies: String(selectedPatient.pregnancies),
       observations: selectedPatient.observations,
       contactEmail: selectedPatient.contactEmail ?? '',
+      wellness: selectedPatient.wellnessProfile ?? { ...DEFAULT_WELLNESS_PROFILE },
     });
     setShowPatientModal(true);
   }
@@ -195,6 +208,7 @@ export function PatientsPage() {
           pregnancies: Number(patientForm.pregnancies),
           observations: patientForm.observations.trim(),
           contactEmail: patientForm.contactEmail.trim() || undefined,
+          wellnessProfile: patientForm.wellness,
         },
         patientId,
       );
@@ -247,7 +261,7 @@ export function PatientsPage() {
   }
 
   return (
-    <AppLayout title="Pacientes">
+    <AppLayout>
       <PageErrorBanner error={error ?? actionError} onRetry={() => void loadPatients()} />
 
       <div className="mb-4 flex flex-wrap gap-2">
@@ -350,7 +364,13 @@ export function PatientsPage() {
         </Card>
 
         {selectedPatient ? (
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="space-y-6">
+            <WellnessPanel
+              profile={selectedPatient.wellnessProfile ?? DEFAULT_WELLNESS_PROFILE}
+              menstrualCycle={selectedPatient.menstrualCycle}
+            />
+
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
             <Card padding="lg" className="overflow-hidden">
               <CardHeader
                 title="Gemela digital"
@@ -380,6 +400,7 @@ export function PatientsPage() {
                 )}
               </div>
             </Card>
+          </div>
           </div>
         ) : (
           <Card padding="lg">
@@ -418,6 +439,10 @@ export function PatientsPage() {
             <span className="mb-1.5 block text-sm font-medium text-[var(--text-muted)]">Observaciones</span>
             <textarea value={patientForm.observations} onChange={(e) => setPatientForm({ ...patientForm, observations: e.target.value })} rows={3} className={fieldClass} placeholder="Recomendaciones preventivas y notas de seguimiento" />
           </label>
+          <WellnessFormFields
+            value={patientForm.wellness}
+            onChange={(wellness) => setPatientForm({ ...patientForm, wellness })}
+          />
         </form>
         <div className="mt-4 flex flex-wrap justify-between gap-3">
           {!isNewPatient && selectedPatient && (

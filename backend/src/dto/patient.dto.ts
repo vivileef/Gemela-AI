@@ -10,6 +10,25 @@ const menstrualCycleSchema = z.object({
   cycleLength: z.number().int().positive(),
 });
 
+export const biomarkerSchema = z.object({
+  label: z.string().trim().min(1),
+  value: z.string().trim().min(1),
+  unit: z.string().trim().optional(),
+  measuredAt: z.string().optional(),
+});
+
+export const wellnessProfileSchema = z.object({
+  sleepHours: z.number().min(0).max(24).default(7),
+  sleepQuality: z.enum(['poor', 'fair', 'good', 'excellent']).default('good'),
+  wellbeingScore: z.number().int().min(1).max(10).default(7),
+  emotionalState: z.enum(['low', 'balanced', 'elevated']).default('balanced'),
+  hormonalHealth: z.string().default(''),
+  preventionPlan: z.string().default(''),
+  biomarkers: z.array(biomarkerSchema).default([]),
+});
+
+export const DEFAULT_WELLNESS_PROFILE = wellnessProfileSchema.parse({});
+
 export const createPatientSchema = z.object({
   fullName: z.string().trim().min(3).max(120),
   age: z.number().int().positive(),
@@ -23,6 +42,7 @@ export const createPatientSchema = z.object({
   pregnancies: z.number().int().min(0),
   observations: z.string().default(''),
   contactEmail: z.union([z.string().trim().email(), z.literal('')]).optional(),
+  wellnessProfile: wellnessProfileSchema.optional(),
 });
 
 export const updatePatientSchema = createPatientSchema;
@@ -40,6 +60,7 @@ export const updateSelfPatientSchema = z.object({
   pregnancies: z.number().int().min(0),
   observations: z.string().default(''),
   profileCompleted: z.boolean().optional(),
+  wellnessProfile: wellnessProfileSchema.optional(),
 });
 
 export const addHistoryEntrySchema = z.object({
@@ -61,6 +82,23 @@ export interface PatientMenstrualCycleDto {
   regular: boolean;
   lastPeriod: string;
   cycleLength: number;
+}
+
+export interface PatientBiomarkerDto {
+  label: string;
+  value: string;
+  unit?: string;
+  measuredAt?: string;
+}
+
+export interface PatientWellnessProfileDto {
+  sleepHours: number;
+  sleepQuality: 'poor' | 'fair' | 'good' | 'excellent';
+  wellbeingScore: number;
+  emotionalState: 'low' | 'balanced' | 'elevated';
+  hormonalHealth: string;
+  preventionPlan: string;
+  biomarkers: PatientBiomarkerDto[];
 }
 
 export interface MedicalHistoryEntryDto {
@@ -108,6 +146,7 @@ export interface PatientDto {
   riskLevel: PatientRiskLevel;
   status: PatientStatus;
   history: MedicalHistoryEntryDto[];
+  wellnessProfile: PatientWellnessProfileDto;
   createdAt: string;
   updatedAt: string;
 }

@@ -1,4 +1,5 @@
 import type { RoleCode } from '../dto/auth.dto';
+import type { PatientWellnessProfileDto } from '../dto/patient.dto';
 import { supabaseAdmin } from '../config/supabase';
 import { RoleRepository } from '../repositories/role.repository';
 import { UserRepository } from '../repositories/user.repository';
@@ -38,57 +39,20 @@ const demoUsers: DemoUser[] = [
   },
 ];
 
+const mariaWellnessProfile: PatientWellnessProfileDto = {
+  sleepHours: 7.5,
+  sleepQuality: 'good',
+  wellbeingScore: 8,
+  emotionalState: 'balanced',
+  hormonalHealth: 'Ciclo regular, sin síntomas premenstruales severos.',
+  preventionPlan: 'Control ginecológico anual, autocuidado y seguimiento del ciclo.',
+  biomarkers: [
+    { label: 'Vitamina D', value: '32', unit: 'ng/mL', measuredAt: '2026-06-01' },
+    { label: 'Hierro sérico', value: '85', unit: 'µg/dL', measuredAt: '2026-06-01' },
+  ],
+};
+
 const demoPatients = [
-  {
-    fullName: 'Ana Torres',
-    age: 34,
-    weightKg: 68,
-    heightCm: 164,
-    bloodPressure: '118/76 mmHg',
-    medicalHistorySummary: 'Antecedente de migraña ocasional y seguimiento ginecológico anual.',
-    medications: ['Vitamina D', 'Magnesio'],
-    allergies: ['Penicilina'],
-    menstrualCycle: {
-      regular: true,
-      lastPeriod: '2026-06-12',
-      cycleLength: 28,
-    },
-    pregnancies: 1,
-    observations: 'Mantener hábitos de sueño y control de estrés.',
-    history: [
-      {
-        date: '2026-06-08',
-        category: 'consulta' as const,
-        title: 'Control preventivo',
-        notes: 'Sin hallazgos relevantes. Se recomienda seguimiento anual.',
-      },
-    ],
-  },
-  {
-    fullName: 'Laura Méndez',
-    age: 41,
-    weightKg: 82,
-    heightCm: 160,
-    bloodPressure: '132/84 mmHg',
-    medicalHistorySummary: 'Control de peso, ciclos irregulares y antecedente de anemia leve.',
-    medications: ['Hierro'],
-    allergies: ['Ninguna conocida'],
-    menstrualCycle: {
-      regular: false,
-      lastPeriod: '2026-05-28',
-      cycleLength: 31,
-    },
-    pregnancies: 2,
-    observations: 'Vigilar cambios en el ciclo y reforzar actividad física.',
-    history: [
-      {
-        date: '2026-06-01',
-        category: 'laboratorio' as const,
-        title: 'Hemoglobina control',
-        notes: 'Parámetros estables respecto al control previo.',
-      },
-    ],
-  },
   {
     fullName: 'María José García',
     contactEmail: 'maria.garcia@gemela.ai',
@@ -106,6 +70,7 @@ const demoPatients = [
     },
     pregnancies: 0,
     observations: 'Paciente vinculada a cuenta de acceso maria.garcia@gemela.ai.',
+    wellnessProfile: mariaWellnessProfile,
     history: [
       {
         date: '2026-06-20',
@@ -203,25 +168,24 @@ async function ensureDemoPatients(
     );
 
     if (medicoPatient) {
-      if (demoPatient.contactEmail && medicoPatient.contactEmail !== demoPatient.contactEmail) {
-        await patientRepository.update(medicoPatient.id, {
-          fullName: medicoPatient.fullName,
-          age: medicoPatient.age,
-          weightKg: medicoPatient.weightKg,
-          heightCm: medicoPatient.heightCm,
-          bloodPressure: medicoPatient.bloodPressure,
-          medicalHistorySummary: medicoPatient.medicalHistorySummary,
-          medications: medicoPatient.medications,
-          allergies: medicoPatient.allergies,
-          menstrualCycle: medicoPatient.menstrualCycle,
-          pregnancies: medicoPatient.pregnancies,
-          observations: medicoPatient.observations,
-          contactEmail: demoPatient.contactEmail,
-          bmi: medicoPatient.bmi,
-          riskLevel: medicoPatient.riskLevel,
-          status: medicoPatient.status,
-        });
-      }
+      await patientRepository.update(medicoPatient.id, {
+        fullName: demoPatient.fullName,
+        age: demoPatient.age,
+        weightKg: demoPatient.weightKg,
+        heightCm: demoPatient.heightCm,
+        bloodPressure: demoPatient.bloodPressure,
+        medicalHistorySummary: demoPatient.medicalHistorySummary,
+        medications: demoPatient.medications,
+        allergies: demoPatient.allergies,
+        menstrualCycle: demoPatient.menstrualCycle,
+        pregnancies: demoPatient.pregnancies,
+        observations: demoPatient.observations,
+        contactEmail: demoPatient.contactEmail,
+        bmi: medicoPatient.bmi,
+        riskLevel: medicoPatient.riskLevel,
+        status: medicoPatient.status,
+        wellnessProfile: demoPatient.wellnessProfile,
+      });
       continue;
     }
 
@@ -236,6 +200,14 @@ async function ensureDemoPatients(
   }
 
   await linkDemoPatientAccounts(patientService, userRepository);
+
+  const ownedPatients = await patientRepository.findManyByOwner(medicoProfile.id);
+  for (const patient of ownedPatients) {
+    if (patient.fullName !== 'María José García') {
+      await patientRepository.delete(patient.id);
+      console.log(`Removed extra demo patient: ${patient.fullName}`);
+    }
+  }
 }
 
 async function linkDemoPatientAccounts(
@@ -267,25 +239,7 @@ async function ensureDemoProductivity(
   const existingEvents = await calendarRepository.findManyByOwner(medicoProfileId);
 
   if (existingEvents.length === 0) {
-    await calendarRepository.create(medicoProfileId, {
-      patientName: 'Ana Torres',
-      title: 'Control preventivo',
-      date: '2026-06-30',
-      time: '09:30',
-      location: 'Consultorio 2',
-      status: 'programada',
-      notes: 'Revisar síntomas y cerrar seguimiento mensual.',
-    });
-    await calendarRepository.create(medicoProfileId, {
-      patientName: 'Laura Méndez',
-      title: 'Lectura de análisis',
-      date: '2026-07-01',
-      time: '11:00',
-      location: 'Sala virtual',
-      status: 'pendiente',
-      notes: 'Confirmar cambios recientes y ajustar recomendaciones.',
-    });
-    console.log('Created demo calendar events.');
+    console.log('No demo calendar events to seed until Maria patient is linked.');
   }
 
   const pacienteProfile = await userRepository.findByEmail('maria.garcia@gemela.ai');
