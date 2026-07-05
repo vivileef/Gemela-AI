@@ -108,24 +108,28 @@ backend/
 
 ---
 
-## Modelo de datos (planificado)
+## Modelo de datos
 
 ```
-users ──< user_roles >── roles
-  │
-  └── patients ──< medical_history
-              ──< consultations
-              ──< ai_reports
+user_profiles ──< user_roles >── roles
+       │
+       ├── patients ──< medical_history
+       │            ──< patient_wellness_logs
+       ├── ai_reports ──< ai_report_versions
+       ├── calendar_events
+       ├── conversations ──< chat_messages
+       └── user_settings
 ```
 
-Todas las entidades usan **UUID** como llave primaria.
+Todas las entidades usan **UUID** como llave primaria. El esquema se administra en Supabase (dashboard web), no en el repositorio.
 
 ---
 
-## Seguridad (planificado — Fase 4)
+## Seguridad
 
-- Contraseñas con bcrypt
-- JWT con refresh tokens
+- Autenticación con Supabase Auth (JWT)
+- Row Level Security (RLS) en todas las tablas públicas
+- Backend usa `service_role` solo en servidor; nunca en el frontend
 - Validación de entrada con Zod
 - Variables de entorno para secretos
 - Rate limiting básico

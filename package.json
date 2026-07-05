@@ -7,7 +7,8 @@
     "dev:backend": "npm run free-port --prefix backend && npm run dev --prefix backend",
     "build": "npm run build --prefix frontend && npm run build --prefix backend",
     "test": "npm run test --prefix backend && npm run test --prefix frontend",
-    "db:seed": "npm run seed:demo --prefix backend"
+    "db:seed": "npm run seed:demo --prefix backend",
+    "setup:check": "node backend/scripts/check-supabase-env.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

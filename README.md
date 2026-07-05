@@ -37,13 +37,17 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
 
-Completa `backend/.env` con las credenciales de Supabase.
+Copia las claves de **Project Settings → API** en [Supabase](https://supabase.com/dashboard/project/idbxexvmiqnugzwbeywl/settings/api) a `backend/.env`:
+
+- `SUPABASE_URL` — ya viene en `.env.example`
+- `SUPABASE_ANON_KEY` — clave `anon` / publishable
+- `SUPABASE_SERVICE_ROLE_KEY` — clave `service_role` (secreta; solo backend)
 
 ### 3. Base de datos en Supabase
 
-El esquema (tablas, RLS, políticas) se administra en el [dashboard de Supabase](https://supabase.com/dashboard/project/idbxexvmiqnugzwbeywl). No hay SQL en el repositorio.
+El esquema (tablas, RLS, políticas) vive en el [dashboard de Supabase](https://supabase.com/dashboard/project/idbxexvmiqnugzwbeywl). No hay SQL en el repositorio.
 
-Para datos demo:
+Para datos demo (requiere `SUPABASE_SERVICE_ROLE_KEY`):
 
 ```bash
 npm run db:seed
@@ -81,6 +85,7 @@ También puedes registrarte en `/register`.
 | `npm run dev:backend`  | Solo backend                           |
 | `npm run build`      | Build de producción                      |
 | `npm run test`       | Tests backend + frontend                 |
+| `npm run setup:check` | Verifica que `backend/.env` tenga las claves de Supabase |
 | `npm run db:seed`    | Crear usuarios demo en Supabase + DB     |
 
 ## Fases de desarrollo

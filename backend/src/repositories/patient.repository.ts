@@ -225,6 +225,21 @@ export class PatientRepository {
     return this.mapPatientRow(data as PatientRow);
   }
 
+  async updateWellnessProfile(id: string, wellnessProfile: WellnessProfileRecord): Promise<PatientRecord> {
+    const { data, error } = await this.supabase
+      .from('patients')
+      .update({ wellness_profile: wellnessProfile })
+      .eq('id', id)
+      .select(PATIENT_SELECT_FIELDS)
+      .single();
+
+    if (error || !data) {
+      throw new Error(`No fue posible actualizar el perfil de bienestar: ${error?.message ?? 'sin datos'}`);
+    }
+
+    return this.mapPatientRow(data as PatientRow);
+  }
+
   async update(
     id: string,
     input: UpdatePatientInput & {

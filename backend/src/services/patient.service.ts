@@ -64,6 +64,10 @@ export class PatientService {
   }
 
   async linkAccountOnRegistration(userProfileId: string, email: string, fullName: string): Promise<PatientDto | null> {
+    return this.ensurePatientAccountLink(userProfileId, email, fullName);
+  }
+
+  async ensurePatientAccountLink(userProfileId: string, email: string, fullName: string): Promise<PatientDto | null> {
     const matchedRecord = await this.patientRepository.findUnlinkedByContactEmail(email);
 
     if (matchedRecord) {
@@ -90,6 +94,45 @@ export class PatientService {
 
     const patient = await this.createSelfServicePatient(userProfileId, email, fullName);
     return this.mapToDto(patient);
+  }
+
+  async tryLinkPatientByContactEmail(patientId: string, contactEmail?: string | null): Promise<void> {
+    const normalizedEmail = contactEmail?.trim().toLowerCase();
+    if (!normalizedEmail) {
+      return;
+    }
+
+    const account = await this.userRepository.findByEmail(normalizedEmail);
+    if (!account) {
+      return;
+    }
+
+    const roles = await this.userRepository.findRolesByUserId(account.id);
+    if (!roles.some((role) => role.code === 'paciente')) {
+      return;
+    }
+
+    const patient = await this.patientRepository.findById(patientId);
+    if (!patient || patient.linkedUserProfileId === account.id) {
+      return;
+    }
+
+    if (patient.linkedUserProfileId && patient.linkedUserProfileId !== account.id) {
+      return;
+    }
+
+    const existingLinked = await this.patientRepository.findManyByLinkedUser(account.id);
+    for (const existing of existingLinked) {
+      if (existing.id === patientId) {
+        return;
+      }
+
+      if (existing.ownerUserProfileId === account.id) {
+        await this.patientRepository.delete(existing.id);
+      }
+    }
+
+    await this.patientRepository.linkToUserProfile(patientId, account.id);
   }
 
   async getPatient(context: PatientAccessContext, patientId: string): Promise<PatientDto> {

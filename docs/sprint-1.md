@@ -30,7 +30,7 @@ Se mantiene `token` como alias de `accessToken` para compatibilidad con servicio
 
 ### Seed de demo
 
-El script crea usuarios en Supabase Auth (confirmados) y perfiles en la base de datos de Supabase. Requiere `SUPABASE_SERVICE_ROLE_KEY`.
+El script crea usuarios en Supabase Auth (confirmados) y perfiles en la base de datos cloud. Requiere `SUPABASE_SERVICE_ROLE_KEY` en `backend/.env` (Project Settings → API en el dashboard).
 
 ## Próximo sprint
 
