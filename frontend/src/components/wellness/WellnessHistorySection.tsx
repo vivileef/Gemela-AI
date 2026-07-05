@@ -5,7 +5,11 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { WellnessHistoryChart } from '@/components/wellness/WellnessHistoryChart';
 import { useI18n } from '@/hooks/useI18n';
 import { formatDate } from '@/lib/utils';
-import { patientsService } from '@/services/patients.service';
+import {
+  isPatientsChangedStorageEvent,
+  PATIENTS_CHANGED_EVENT,
+  patientsService,
+} from '@/services/patients.service';
 import type { EmotionalState, PatientWellnessProfile, SleepQuality, WellnessLog } from '@/types';
 import { DEFAULT_WELLNESS_PROFILE } from '@/types';
 
@@ -74,6 +78,26 @@ export function WellnessHistorySection({
 
   useEffect(() => {
     void loadLogs();
+  }, [loadLogs]);
+
+  useEffect(() => {
+    const refresh = () => {
+      void loadLogs();
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (isPatientsChangedStorageEvent(event)) {
+        refresh();
+      }
+    };
+
+    window.addEventListener(PATIENTS_CHANGED_EVENT, refresh);
+    window.addEventListener('storage', handleStorage);
+
+    return () => {
+      window.removeEventListener(PATIENTS_CHANGED_EVENT, refresh);
+      window.removeEventListener('storage', handleStorage);
+    };
   }, [loadLogs]);
 
   useEffect(() => {

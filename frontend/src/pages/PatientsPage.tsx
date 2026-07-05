@@ -15,7 +15,7 @@ import { WellnessFormFields } from '@/components/wellness/WellnessFormFields';
 import { WellnessHistorySection } from '@/components/wellness/WellnessHistorySection';
 import { WellnessPanel } from '@/components/wellness/WellnessPanel';
 import { useI18n } from '@/hooks/useI18n';
-import { PATIENTS_CHANGED_EVENT, patientsService } from '@/services/patients.service';
+import { PATIENTS_CHANGED_EVENT, isPatientsChangedStorageEvent, patientsService } from '@/services/patients.service';
 import type { HistoryCategory, Patient, PatientRiskLevel, PatientStatus, PatientWellnessProfile } from '@/types';
 import { DEFAULT_WELLNESS_PROFILE } from '@/types';
 
@@ -124,7 +124,19 @@ export function PatientsPage() {
     };
 
     window.addEventListener(PATIENTS_CHANGED_EVENT, refresh);
-    return () => window.removeEventListener(PATIENTS_CHANGED_EVENT, refresh);
+
+    const handleStorage = (event: StorageEvent) => {
+      if (isPatientsChangedStorageEvent(event)) {
+        refresh();
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+
+    return () => {
+      window.removeEventListener(PATIENTS_CHANGED_EVENT, refresh);
+      window.removeEventListener('storage', handleStorage);
+    };
   }, []);
 
   const selectedPatient = useMemo(

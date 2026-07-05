@@ -107,11 +107,6 @@ export class PatientService {
       return;
     }
 
-    const roles = await this.userRepository.findRolesByUserId(account.id);
-    if (!roles.some((role) => role.code === 'paciente')) {
-      return;
-    }
-
     const patient = await this.patientRepository.findById(patientId);
     if (!patient || patient.linkedUserProfileId === account.id) {
       return;
@@ -148,7 +143,10 @@ export class PatientService {
       ...metrics,
     });
 
-    return this.mapToDto(patient);
+    await this.tryLinkPatientByContactEmail(patient.id, patient.contactEmail);
+
+    const refreshed = await this.patientRepository.findById(patient.id);
+    return this.mapToDto(refreshed ?? patient);
   }
 
   async updatePatient(context: PatientAccessContext, patientId: string, input: UpdatePatientInput): Promise<PatientDto> {
@@ -168,7 +166,10 @@ export class PatientService {
       await this.syncWellnessLogFromProfile(patientId, wellnessProfile, patient.menstrualCycle);
     }
 
-    return this.mapToDto(patient);
+    await this.tryLinkPatientByContactEmail(patientId, input.contactEmail ?? patient.contactEmail);
+
+    const refreshed = await this.patientRepository.findById(patientId);
+    return this.mapToDto(refreshed ?? patient);
   }
 
   async getSelfProfile(context: PatientAccessContext): Promise<PatientSelfProfileDto> {
@@ -210,6 +211,7 @@ export class PatientService {
     this.assertIsPatient(context);
     const patient = await this.requireLinkedPatient(context.userProfileId);
     const log = await this.patientRepository.upsertWellnessLog(patient.id, input);
+    await this.syncWellnessProfileFromLog(patient.id, patient.wellnessProfile, input);
     return this.mapWellnessLogToDto(log);
   }
 
@@ -655,6 +657,22 @@ export class PatientService {
       notes: log.notes,
       createdAt: log.createdAt.toISOString(),
     };
+  }
+
+  private async syncWellnessProfileFromLog(
+    patientId: string,
+    currentProfile: PatientRecord['wellnessProfile'],
+    input: CreateWellnessLogInput,
+  ): Promise<void> {
+    const wellnessProfile = wellnessProfileSchema.parse({
+      ...currentProfile,
+      sleepHours: input.sleepHours,
+      sleepQuality: input.sleepQuality,
+      wellbeingScore: input.wellbeingScore,
+      emotionalState: input.emotionalState,
+    });
+
+    await this.patientRepository.updateWellnessProfile(patientId, wellnessProfile);
   }
 
   private async syncWellnessLogFromProfile(

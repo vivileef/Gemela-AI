@@ -63,6 +63,14 @@ function createService() {
     findById: vi.fn().mockResolvedValue(samplePatient),
     findWellnessLogsByPatientId: vi.fn().mockResolvedValue([sampleLog]),
     upsertWellnessLog: vi.fn().mockResolvedValue(sampleLog),
+    updateWellnessProfile: vi.fn().mockResolvedValue({
+      ...samplePatient,
+      wellnessProfile: {
+        ...samplePatient.wellnessProfile,
+        sleepHours: 7.5,
+        wellbeingScore: 8,
+      },
+    }),
   };
 
   const userRepository = {
@@ -112,6 +120,7 @@ describe('patient wellness logs service', () => {
     );
 
     expect(patientRepository.upsertWellnessLog).toHaveBeenCalled();
+    expect(patientRepository.updateWellnessProfile).toHaveBeenCalled();
     expect(log.recordedAt).toBe('2026-07-04');
   });
 

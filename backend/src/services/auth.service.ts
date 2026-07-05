@@ -115,6 +115,14 @@ export class AuthService {
     const user = await this.getUserProfileBySupabaseUserId(data.user.id);
     this.assertMedicoEmailVerified(user, data.user.email_confirmed_at);
 
+    if (user.roles.some((role) => role.code === 'paciente')) {
+      await this.dependencies.patientService.ensurePatientAccountLink(
+        user.id,
+        user.email,
+        user.fullName,
+      );
+    }
+
     return {
       user,
       accessToken: data.session.access_token,
