@@ -10,7 +10,6 @@ Aplicación web profesional para demostrar cómo la Inteligencia Artificial pued
 gemela-ai/
 ├── frontend/     # React + TypeScript + Tailwind CSS
 ├── backend/      # Node.js + Express + TypeScript + Supabase Auth
-├── database/     # Notas y referencias de Supabase
 ├── docs/         # Documentación de arquitectura
 └── package.json
 ```
@@ -40,17 +39,15 @@ cp frontend/.env.example frontend/.env
 
 Completa `backend/.env` con las credenciales de Supabase.
 
-### 3. Crear el esquema en Supabase
+### 3. Base de datos en Supabase
+
+El esquema (tablas, RLS, políticas) se administra en el [dashboard de Supabase](https://supabase.com/dashboard/project/idbxexvmiqnugzwbeywl). No hay SQL en el repositorio.
+
+Para datos demo:
 
 ```bash
 npm run db:seed
 ```
-
-Antes de arrancar el backend, abre [database/supabase-schema.sql](database/supabase-schema.sql) y ejecútalo en el SQL editor de Supabase.
-
-Si ya tienes el esquema base, puedes aplicar solo la migración de productividad con [database/migrations/002_productivity_tables.sql](database/migrations/002_productivity_tables.sql).
-
-Para hardening (Sprint C), aplica también [database/migrations/003_rls_policies.sql](database/migrations/003_rls_policies.sql).
 
 ### 4. Ejecutar frontend + backend
 

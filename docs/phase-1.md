@@ -2,7 +2,7 @@
 
 ## Objetivos completados
 
-- [x] Estructura del monorepo (`frontend/`, `backend/`, `database/`, `docs/`)
+- [x] Estructura del monorepo (`frontend/`, `backend/`, `docs/`)
 - [x] Configuración React + TypeScript + Tailwind CSS + Vite
 - [x] Sistema de diseño (paleta morada, tipografía Inter, componentes UI)
 - [x] Layout con sidebar oscuro y header responsive
@@ -16,7 +16,7 @@
 
 ### 1. Monorepo por carpetas
 
-Separar `frontend/`, `backend/` y `database/` permite que cada módulo evolucione de forma independiente. En fases posteriores se pueden añadir workspaces npm o Docker Compose sin reestructurar.
+Separar `frontend/` y `backend/` permite que cada módulo evolucione de forma independiente. El esquema de Postgres vive en Supabase (dashboard web), no en el repositorio.
 
 ### 2. Service Layer desde Fase 1
 
