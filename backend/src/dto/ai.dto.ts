@@ -48,4 +48,24 @@ export interface AiReportDto extends AiAnalysisResultDto {
   patientId: string;
   patientName: string;
   createdAt: string;
+  versionCount?: number;
+  isOwnedByCurrentUser?: boolean;
 }
+
+export interface AiReportVersionDto {
+  id: string;
+  reportId: string;
+  versionNumber: number;
+  patientId: string;
+  patientName: string;
+  summary: string;
+  riskFactors: string[];
+  recommendations: string[];
+  healthScore: number;
+  disclaimer: string;
+  provider: 'openai' | 'gemini';
+  archivedAt: string;
+}
+
+export const reportExportFormatSchema = z.enum(['pdf', 'xlsx', 'docx']);
+export type ReportExportFormat = z.infer<typeof reportExportFormatSchema>;

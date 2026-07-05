@@ -24,7 +24,7 @@ export const NAV_ITEMS = [
 
 export function getDefaultRouteForRole(role: UserRole | undefined): string {
   if (role === 'paciente') {
-    return '/digital-twins';
+    return '/reports';
   }
 
   return '/dashboard';

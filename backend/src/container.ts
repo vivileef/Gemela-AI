@@ -3,6 +3,7 @@ import { RoleRepository } from './repositories/role.repository';
 import { UserRepository } from './repositories/user.repository';
 import { PatientRepository } from './repositories/patient.repository';
 import { AiReportRepository } from './repositories/ai-report.repository';
+import { AiReportVersionRepository } from './repositories/ai-report-version.repository';
 import { RoleService } from './services/role.service';
 import { AuthService } from './services/auth.service';
 import { PatientService } from './services/patient.service';
@@ -17,13 +18,20 @@ const roleRepository = new RoleRepository(supabaseAdmin);
 const userRepository = new UserRepository(supabaseAdmin);
 const patientRepository = new PatientRepository(supabaseAdmin);
 const aiReportRepository = new AiReportRepository(supabaseAdmin);
+const aiReportVersionRepository = new AiReportVersionRepository(supabaseAdmin);
 const calendarRepository = new CalendarRepository(supabaseAdmin);
 const messagesRepository = new MessagesRepository(supabaseAdmin);
 const settingsRepository = new SettingsRepository(supabaseAdmin);
 const roleService = new RoleService(roleRepository);
 const patientService = new PatientService(patientRepository);
 const aiStrategy = createAiStrategy();
-const aiService = new AiService(aiStrategy, aiReportRepository, patientService);
+const aiService = new AiService(
+  aiStrategy,
+  aiReportRepository,
+  aiReportVersionRepository,
+  patientRepository,
+  patientService,
+);
 
 export const authService = new AuthService({
   supabaseAuth,

@@ -153,6 +153,23 @@ export interface AiReport {
   disclaimer: string;
   provider: 'openai' | 'gemini';
   createdAt: string;
+  versionCount?: number;
+  isOwnedByCurrentUser?: boolean;
+}
+
+export interface AiReportVersion {
+  id: string;
+  reportId: string;
+  versionNumber: number;
+  patientId: string;
+  patientName: string;
+  summary: string;
+  riskFactors: string[];
+  recommendations: string[];
+  healthScore: number;
+  disclaimer: string;
+  provider: 'openai' | 'gemini';
+  archivedAt: string;
 }
 
 export interface AiAnalysisInput {

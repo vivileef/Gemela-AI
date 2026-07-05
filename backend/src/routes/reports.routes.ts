@@ -8,6 +8,12 @@ const reportsController = new ReportsController(aiService);
 
 export const reportsRouter = Router();
 
-reportsRouter.get('/', createRateLimiter(), authenticateRequest, authorizeRoles('admin', 'medico', 'paciente'), reportsController.list);
-reportsRouter.get('/:reportId', createRateLimiter(), authenticateRequest, authorizeRoles('admin', 'medico', 'paciente'), reportsController.detail);
-reportsRouter.delete('/:reportId', createRateLimiter(), authenticateRequest, authorizeRoles('admin', 'medico'), reportsController.remove);
+const readRoles = authorizeRoles('admin', 'medico', 'paciente');
+const manageRoles = authorizeRoles('admin', 'medico');
+
+reportsRouter.get('/export', createRateLimiter(), authenticateRequest, readRoles, reportsController.exportAll);
+reportsRouter.get('/', createRateLimiter(), authenticateRequest, readRoles, reportsController.list);
+reportsRouter.get('/:reportId/export', createRateLimiter(), authenticateRequest, readRoles, reportsController.exportOne);
+reportsRouter.get('/:reportId/versions', createRateLimiter(), authenticateRequest, readRoles, reportsController.versions);
+reportsRouter.get('/:reportId', createRateLimiter(), authenticateRequest, readRoles, reportsController.detail);
+reportsRouter.delete('/:reportId', createRateLimiter(), authenticateRequest, manageRoles, reportsController.remove);

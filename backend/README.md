@@ -42,7 +42,11 @@ Copia `.env.example` a `.env` y completa:
 | GET | `/api/auth/me` | Perfil autenticado |
 | POST | `/api/ai/analyze` | Análisis IA (médico/admin) |
 | GET | `/api/reports` | Listar reportes IA |
+| GET | `/api/reports/export?format=xlsx` | Exportar todos los reportes (Excel) |
 | GET | `/api/reports/:id` | Detalle de reporte |
+| GET | `/api/reports/:id/versions` | Historial de versiones |
+| GET | `/api/reports/:id/export?format=pdf\|xlsx\|docx` | Exportar reporte |
 | DELETE | `/api/reports/:id` | Eliminar reporte (médico/admin) |
+| POST | `/api/ai/regenerate` | Regenerar reporte archivando versión anterior |
 
 Ver [docs/architecture.md](../docs/architecture.md) para la arquitectura completa.

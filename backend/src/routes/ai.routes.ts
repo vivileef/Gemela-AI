@@ -18,3 +18,12 @@ aiRouter.post(
   validateBody(aiAnalyzeSchema),
   aiController.analyze,
 );
+
+aiRouter.post(
+  '/regenerate',
+  createRateLimiter(),
+  authenticateRequest,
+  authorizeRoles('admin', 'medico'),
+  validateBody(aiAnalyzeSchema),
+  aiController.regenerate,
+);

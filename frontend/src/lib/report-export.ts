@@ -3,6 +3,10 @@ import type { AiReport } from '@/types';
 
 export type ReportExportFormat = 'json' | 'csv' | 'txt';
 
+type DownloadableReport = AiReport & {
+  versionLabel?: string;
+};
+
 function sanitizeFilename(value: string): string {
   return value
     .normalize('NFD')
@@ -13,7 +17,7 @@ function sanitizeFilename(value: string): string {
     .toLowerCase();
 }
 
-function buildFilename(report: AiReport, extension: string): string {
+function buildFilename(report: DownloadableReport, extension: string): string {
   const datePart = new Date(report.createdAt).toISOString().slice(0, 10);
   const patientPart = sanitizeFilename(report.patientName) || 'paciente';
   return `reporte-${patientPart}-${datePart}.${extension}`;
@@ -37,11 +41,11 @@ function escapeCsvValue(value: string): string {
   return value;
 }
 
-export function buildReportJson(report: AiReport): string {
+export function buildReportJson(report: DownloadableReport): string {
   return JSON.stringify(report, null, 2);
 }
 
-export function buildReportCsv(report: AiReport): string {
+export function buildReportCsv(report: DownloadableReport): string {
   const rows = [
     ['campo', 'valor'],
     ['id', report.id],
@@ -52,6 +56,7 @@ export function buildReportCsv(report: AiReport): string {
     ['proveedor', report.provider],
     ['resumen', report.summary],
     ['disclaimer', report.disclaimer],
+    ...(report.versionLabel ? [['version', report.versionLabel] as [string, string]] : []),
     ...report.riskFactors.map((risk, index) => [`riesgo_${index + 1}`, risk]),
     ...report.recommendations.map((item, index) => [`recomendacion_${index + 1}`, item]),
   ];
@@ -59,7 +64,7 @@ export function buildReportCsv(report: AiReport): string {
   return rows.map(([field, value]) => `${escapeCsvValue(field)},${escapeCsvValue(value)}`).join('\n');
 }
 
-export function buildReportTxt(report: AiReport): string {
+export function buildReportTxt(report: DownloadableReport): string {
   const risks = report.riskFactors.map((risk) => `  - ${risk}`).join('\n') || '  - Sin factores registrados';
   const recommendations =
     report.recommendations.map((item) => `  - ${item}`).join('\n') || '  - Sin recomendaciones registradas';
@@ -72,6 +77,7 @@ export function buildReportTxt(report: AiReport): string {
     `Fecha: ${formatDate(report.createdAt)}`,
     `Puntuación de salud: ${report.healthScore}/100`,
     `Proveedor IA: ${report.provider}`,
+    ...(report.versionLabel ? [`Versión: ${report.versionLabel}`] : []),
     '',
     'RESUMEN',
     '-------',
@@ -91,7 +97,7 @@ export function buildReportTxt(report: AiReport): string {
   ].join('\n');
 }
 
-export function downloadReport(report: AiReport, format: ReportExportFormat): void {
+export function downloadReport(report: DownloadableReport, format: ReportExportFormat): void {
   switch (format) {
     case 'json':
       downloadBlob(buildReportJson(report), 'application/json;charset=utf-8', buildFilename(report, 'json'));

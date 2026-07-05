@@ -45,6 +45,22 @@ export interface AiReportRecord {
   updatedAt: Date;
 }
 
+export interface AiReportVersionRecord {
+  id: string;
+  reportId: string;
+  versionNumber: number;
+  patientId: string;
+  patientName: string;
+  provider: string;
+  summary: string;
+  riskFactors: unknown;
+  recommendations: unknown;
+  disclaimer: string;
+  healthScore: number;
+  patientSnapshot: unknown;
+  archivedAt: Date;
+}
+
 export interface MedicalHistoryRecord {
   id: string;
   patientId: string;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Brain, Sparkles } from 'lucide-react';
+import { Brain, RefreshCw, Sparkles } from 'lucide-react';
 import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -67,6 +67,24 @@ export function ConsultationsPage() {
       setReports(nextReports);
     } catch (analyzeError) {
       setError(analyzeError instanceof Error ? analyzeError.message : 'No fue posible generar el análisis IA.');
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
+  async function handleRegenerate() {
+    if (!selectedPatient || !existingReport) {
+      return;
+    }
+
+    setIsGenerating(true);
+    setError(null);
+    try {
+      await aiService.regeneratePatient(selectedPatient);
+      const nextReports = await aiService.listReports();
+      setReports(nextReports);
+    } catch (regenerateError) {
+      setError(regenerateError instanceof Error ? regenerateError.message : 'No fue posible regenerar el análisis IA.');
     } finally {
       setIsGenerating(false);
     }
@@ -143,11 +161,19 @@ export function ConsultationsPage() {
                   Generar análisis
                 </Button>
               ) : (
-                <div className="mb-4 flex flex-wrap gap-2">
-                  <p className="text-sm text-[var(--text-muted)]">Ya existe un reporte para esta paciente.</p>
+                <div className="mb-4 flex flex-wrap items-center gap-2">
+                  <Button onClick={() => void handleRegenerate()} isLoading={isGenerating} variant="secondary">
+                    <RefreshCw className="h-4 w-4" />
+                    Regenerar análisis
+                  </Button>
                   <Link to="/reports" className="text-sm font-medium text-primary-400 hover:text-primary-300">
-                    Ver en Reportes
+                    Ver historial en Reportes
                   </Link>
+                  {activeReport.versionCount ? (
+                    <span className="text-xs text-[var(--text-muted)]">
+                      {activeReport.versionCount} versiones archivadas
+                    </span>
+                  ) : null}
                 </div>
               )}
 

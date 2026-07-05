@@ -99,6 +99,71 @@ export class AiReportRepository {
     return data ? this.mapRow(data as AiReportRow) : null;
   }
 
+  async findManyByLinkedPatientUser(linkedUserProfileId: string): Promise<AiReportRecord[]> {
+    const { data: patients, error: patientsError } = await this.supabase
+      .from('patients')
+      .select('id')
+      .eq('linked_user_profile_id', linkedUserProfileId);
+
+    if (patientsError) {
+      throw new Error(`No fue posible obtener pacientes vinculados: ${patientsError.message}`);
+    }
+
+    const patientIds = (patients ?? []).map((patient) => patient.id as string);
+
+    if (!patientIds.length) {
+      return [];
+    }
+
+    const { data, error } = await this.supabase
+      .from('ai_reports')
+      .select('id, user_profile_id, patient_id, patient_name, provider, summary, risk_factors, recommendations, disclaimer, health_score, patient_snapshot, created_at, updated_at')
+      .in('patient_id', patientIds)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`No fue posible listar reportes vinculados: ${error.message}`);
+    }
+
+    return (data ?? []).map((row) => this.mapRow(row as AiReportRow));
+  }
+
+  async update(
+    id: string,
+    input: {
+      patientName: string;
+      provider: string;
+      summary: string;
+      riskFactors: string[];
+      recommendations: string[];
+      disclaimer: string;
+      healthScore: number;
+      patientSnapshot: unknown;
+    },
+  ): Promise<AiReportRecord> {
+    const { data, error } = await this.supabase
+      .from('ai_reports')
+      .update({
+        patient_name: input.patientName,
+        provider: input.provider,
+        summary: input.summary,
+        risk_factors: input.riskFactors,
+        recommendations: input.recommendations,
+        disclaimer: input.disclaimer,
+        health_score: input.healthScore,
+        patient_snapshot: input.patientSnapshot,
+      })
+      .eq('id', id)
+      .select('id, user_profile_id, patient_id, patient_name, provider, summary, risk_factors, recommendations, disclaimer, health_score, patient_snapshot, created_at, updated_at')
+      .single();
+
+    if (error || !data) {
+      throw new Error(`No fue posible actualizar el reporte IA: ${error?.message ?? 'sin datos'}`);
+    }
+
+    return this.mapRow(data as AiReportRow);
+  }
+
   async delete(id: string): Promise<void> {
     const { error } = await this.supabase.from('ai_reports').delete().eq('id', id);
 
