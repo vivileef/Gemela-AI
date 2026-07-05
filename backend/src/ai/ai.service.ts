@@ -81,6 +81,16 @@ export class AiService {
     return this.mapStoredReportToDto(report);
   }
 
+  async deleteReport(userProfileId: string, reportId: string): Promise<void> {
+    const report = await this.aiReportRepository.findById(reportId);
+
+    if (!report || report.userProfileId !== userProfileId) {
+      throw new HttpError(404, 'Reporte no encontrado.');
+    }
+
+    await this.aiReportRepository.delete(reportId);
+  }
+
   private mapStoredReportToDto(report: Awaited<ReturnType<AiReportRepository['findManyByUserProfileId']>>[number]): AiReportDto {
     return {
       id: report.id,

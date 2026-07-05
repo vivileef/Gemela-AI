@@ -99,6 +99,14 @@ export class AiReportRepository {
     return data ? this.mapRow(data as AiReportRow) : null;
   }
 
+  async delete(id: string): Promise<void> {
+    const { error } = await this.supabase.from('ai_reports').delete().eq('id', id);
+
+    if (error) {
+      throw new Error(`No fue posible eliminar el reporte IA: ${error.message}`);
+    }
+  }
+
   private mapRow(row: AiReportRow): AiReportRecord {
     return {
       id: row.id,

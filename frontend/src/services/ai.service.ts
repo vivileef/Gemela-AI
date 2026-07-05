@@ -63,6 +63,23 @@ export class AiService {
       mapServiceError(error, 'No fue posible cargar el reporte IA.', AiServiceError);
     }
   }
+
+  async deleteReport(reportId: string): Promise<void> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new AiServiceError('Debes iniciar sesión para eliminar reportes.');
+    }
+
+    try {
+      await apiFetch<void>(`/api/reports/${reportId}`, {
+        method: 'DELETE',
+        token,
+      });
+    } catch (error) {
+      mapServiceError(error, 'No fue posible eliminar el reporte.', AiServiceError);
+    }
+  }
 }
 
 export const aiService = new AiService();

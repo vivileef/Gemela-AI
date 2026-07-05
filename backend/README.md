@@ -43,5 +43,6 @@ Copia `.env.example` a `.env` y completa:
 | POST | `/api/ai/analyze` | Análisis IA (médico/admin) |
 | GET | `/api/reports` | Listar reportes IA |
 | GET | `/api/reports/:id` | Detalle de reporte |
+| DELETE | `/api/reports/:id` | Eliminar reporte (médico/admin) |
 
 Ver [docs/architecture.md](../docs/architecture.md) para la arquitectura completa.

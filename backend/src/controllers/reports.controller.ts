@@ -34,4 +34,15 @@ export class ReportsController {
       data: report,
     });
   });
+
+  remove = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    if (!req.auth) {
+      throw new HttpError(401, 'No se pudo validar la sesión del usuario.');
+    }
+
+    const reportId = Array.isArray(req.params.reportId) ? req.params.reportId[0] : req.params.reportId;
+    await this.aiService.deleteReport(req.auth.userProfileId, reportId);
+
+    res.status(204).send();
+  });
 }

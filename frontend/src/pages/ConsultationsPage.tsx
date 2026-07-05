@@ -174,6 +174,10 @@ export function ConsultationsPage() {
                       ))}
                     </div>
                   </div>
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3">
+                    <p className="text-xs font-medium uppercase tracking-wide text-amber-600">Aviso legal</p>
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">{activeReport.disclaimer}</p>
+                  </div>
                 </div>
               )}
             </>

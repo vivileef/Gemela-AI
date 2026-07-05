@@ -10,3 +10,4 @@ export const reportsRouter = Router();
 
 reportsRouter.get('/', createRateLimiter(), authenticateRequest, authorizeRoles('admin', 'medico', 'paciente'), reportsController.list);
 reportsRouter.get('/:reportId', createRateLimiter(), authenticateRequest, authorizeRoles('admin', 'medico', 'paciente'), reportsController.detail);
+reportsRouter.delete('/:reportId', createRateLimiter(), authenticateRequest, authorizeRoles('admin', 'medico'), reportsController.remove);

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Brain, FileText } from 'lucide-react';
+import { Brain, ChevronDown, Download, FileJson, FileSpreadsheet, FileText, Trash2 } from 'lucide-react';
 import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { DropdownItem, DropdownMenu } from '@/components/ui/DropdownMenu';
+import { Modal } from '@/components/ui/Modal';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { downloadReport } from '@/lib/report-export';
 import { formatDate } from '@/lib/utils';
 import { aiService } from '@/services/ai.service';
 import { useAuthStore } from '@/stores/auth.store';
@@ -23,7 +26,10 @@ export function ReportsPage() {
   const [reports, setReports] = useState<AiReport[]>([]);
   const [selectedReportId, setSelectedReportId] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showDownloadMenu, setShowDownloadMenu] = useState(false);
 
   const loadReports = useCallback(async (preferredReportId?: string) => {
     setIsLoading(true);
@@ -59,7 +65,36 @@ export function ReportsPage() {
     [reports, selectedReportId],
   );
 
-  const canGenerate = user?.role === 'admin' || user?.role === 'medico';
+  const canManage = user?.role === 'admin' || user?.role === 'medico';
+  const canGenerate = canManage;
+
+  async function handleDeleteReport() {
+    if (!selectedReport) {
+      return;
+    }
+
+    setIsDeleting(true);
+    setError(null);
+
+    try {
+      await aiService.deleteReport(selectedReport.id);
+      setShowDeleteModal(false);
+      await loadReports();
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'No fue posible eliminar el reporte.');
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
+  function handleDownload(format: 'json' | 'csv' | 'txt') {
+    if (!selectedReport) {
+      return;
+    }
+
+    downloadReport(selectedReport, format);
+    setShowDownloadMenu(false);
+  }
 
   return (
     <AppLayout
@@ -119,7 +154,49 @@ export function ReportsPage() {
             <>
               <CardHeader
                 title={selectedReport.patientName}
-                action={<Badge variant={scoreVariant(selectedReport.healthScore)}>{selectedReport.healthScore}/100</Badge>}
+                action={
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={scoreVariant(selectedReport.healthScore)}>
+                      {selectedReport.healthScore}/100
+                    </Badge>
+                    <DropdownMenu
+                      open={showDownloadMenu}
+                      onClose={() => setShowDownloadMenu(false)}
+                      trigger={
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setShowDownloadMenu((open) => !open)}
+                        >
+                          <Download className="h-4 w-4" />
+                          Descargar
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        </Button>
+                      }
+                    >
+                      <DropdownItem icon={<FileJson className="h-4 w-4" />} onClick={() => handleDownload('json')}>
+                        JSON
+                      </DropdownItem>
+                      <DropdownItem icon={<FileSpreadsheet className="h-4 w-4" />} onClick={() => handleDownload('csv')}>
+                        CSV
+                      </DropdownItem>
+                      <DropdownItem icon={<FileText className="h-4 w-4" />} onClick={() => handleDownload('txt')}>
+                        Texto (.txt)
+                      </DropdownItem>
+                    </DropdownMenu>
+                    {canManage && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-red-500 hover:bg-red-500/10"
+                        onClick={() => setShowDeleteModal(true)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        Eliminar
+                      </Button>
+                    )}
+                  </div>
+                }
               />
               <p className="mb-4 text-sm text-[var(--text-muted)]">{selectedReport.summary}</p>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -144,6 +221,10 @@ export function ReportsPage() {
                   </div>
                 </div>
               </div>
+              <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3">
+                <p className="text-xs font-medium uppercase tracking-wide text-amber-600">Aviso legal</p>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">{selectedReport.disclaimer}</p>
+              </div>
               <p className="mt-4 text-xs text-[var(--text-muted)]">
                 {formatDate(selectedReport.createdAt)} · {selectedReport.provider}
               </p>
@@ -156,6 +237,31 @@ export function ReportsPage() {
           )}
         </Card>
       </div>
+
+      <Modal
+        open={showDeleteModal}
+        title="Eliminar reporte"
+        onClose={() => setShowDeleteModal(false)}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setShowDeleteModal(false)}>
+              Cancelar
+            </Button>
+            <Button
+              className="bg-red-600 text-white hover:bg-red-700"
+              isLoading={isDeleting}
+              onClick={() => void handleDeleteReport()}
+            >
+              Eliminar reporte
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm text-[var(--text-muted)]">
+          ¿Eliminar el reporte de <strong className="text-[var(--text)]">{selectedReport?.patientName}</strong>?
+          Esta acción no se puede deshacer. Podrás generar un nuevo análisis desde Consultas IA.
+        </p>
+      </Modal>
     </AppLayout>
   );
 }
