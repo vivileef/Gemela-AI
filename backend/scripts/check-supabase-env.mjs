@@ -27,7 +27,7 @@ const missing = required.filter((key) => !env[key] || placeholders.includes(env[
 if (missing.length > 0) {
   console.error('Completa estas variables en backend/.env:');
   missing.forEach((key) => console.error(`  - ${key}`));
-  console.error('Obtén las claves en: https://supabase.com/dashboard/project/idbxexvmiqnugzwbeywl/settings/api');
+  console.error('Obtén las claves en el dashboard de Supabase: Project Settings → API');
   process.exit(1);
 }
 

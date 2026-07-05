@@ -1,105 +1,239 @@
 # GemelaAI
 
-Aplicación web profesional para demostrar cómo la Inteligencia Artificial puede apoyar la salud femenina mediante **Gemelos Digitales** de pacientes.
+Plataforma web full-stack para seguimiento de salud femenina mediante **gemelas digitales**, expediente clínico, análisis con IA y comunicación entre médico y paciente.
 
-> **Aviso:** Esta aplicación tiene fines académicos y demostrativos. No emite diagnósticos médicos.
+> **Aviso:** proyecto académico y demostrativo. No emite diagnósticos ni reemplaza la atención médica profesional.
 
-## Estructura del proyecto
+---
+
+## Tabla de contenidos
+
+- [Descripción](#descripción)
+- [Stack tecnológico](#stack-tecnológico)
+- [Arquitectura](#arquitectura)
+- [Módulos principales](#módulos-principales)
+- [Estructura del repositorio](#estructura-del-repositorio)
+- [Requisitos](#requisitos)
+- [Instalación y ejecución](#instalación-y-ejecución)
+- [Variables de entorno](#variables-de-entorno)
+- [Scripts](#scripts)
+- [Seguridad](#seguridad)
+
+---
+
+## Descripción
+
+GemelaAI centraliza la información clínica de pacientes en un entorno seguro con roles diferenciados. Los médicos gestionan expedientes, historial y gemelas digitales; los pacientes consultan su salud, registran bienestar y se comunican con su equipo. La capa de IA genera reportes interpretativos, tendencias de bienestar y recomendaciones preventivas (modo simulado o con proveedores reales).
+
+**Roles:** `admin` · `medico` · `paciente`
+
+---
+
+## Stack tecnológico
+
+### Frontend
+
+| Tecnología | Uso |
+|------------|-----|
+| [React](https://react.dev) 19 | Interfaz SPA y componentes |
+| [TypeScript](https://www.typescriptlang.org) | Tipado estático |
+| [Vite](https://vite.dev) | Bundler y dev server |
+| [Tailwind CSS](https://tailwindcss.com) 4 | Estilos utility-first |
+| [React Router](https://reactrouter.com) | Enrutamiento y guards por rol |
+| [Zustand](https://zustand.docs.pmnd.rs) | Estado global (auth, settings) |
+| [React Hook Form](https://react-hook-form.com) + [Zod](https://zod.dev) | Formularios y validación |
+| [Recharts](https://recharts.org) | Gráficas de evolución y bienestar |
+| [Lucide](https://lucide.dev) | Iconografía |
+| [Vitest](https://vitest.dev) | Tests unitarios |
+
+### Backend
+
+| Tecnología | Uso |
+|------------|-----|
+| [Node.js](https://nodejs.org) | Runtime |
+| [Express](https://expressjs.com) | API REST |
+| [TypeScript](https://www.typescriptlang.org) | Tipado y compilación |
+| [Zod](https://zod.dev) | Validación de DTOs y requests |
+| [Vitest](https://vitest.dev) | Tests de servicios y lógica |
+| [PDFKit](https://pdfkit.org) · [ExcelJS](https://github.com/exceljs/exceljs) · [docx](https://github.com/dolanmiu/docx) | Exportación de expedientes y reportes |
+
+### Infraestructura y datos
+
+| Tecnología | Uso |
+|------------|-----|
+| [Supabase](https://supabase.com) | Auth, API y administración |
+| [PostgreSQL](https://www.postgresql.org) | Base de datos relacional |
+| [Supabase JS](https://supabase.com/docs/reference/javascript/introduction) | Cliente en backend (service role / anon) |
+| RLS (Row Level Security) | Aislamiento de datos por usuario |
+
+### Inteligencia artificial
+
+| Proveedor | Uso |
+|-----------|-----|
+| [OpenAI API](https://platform.openai.com/docs) | Análisis y reportes (`AI_PROVIDER=openai`) |
+| [Google Gemini](https://ai.google.dev) | Análisis alternativo (`AI_PROVIDER=gemini`) |
+| Modo `mock` | Desarrollo local sin consumo de API |
+
+---
+
+## Arquitectura
+
+Monorepo con **separación por capas** y contrato REST entre cliente y servidor.
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  Frontend (React)                                       │
+│  pages · components · services · stores · hooks         │
+└──────────────────────────┬──────────────────────────────┘
+                           │ HTTP /api  (JWT Bearer)
+┌──────────────────────────▼──────────────────────────────┐
+│  Backend (Express)                                      │
+│  routes → controllers → services → repositories         │
+└──────────────────────────┬──────────────────────────────┘
+                           │ Supabase client
+┌──────────────────────────▼──────────────────────────────┐
+│  PostgreSQL + Auth + RLS                                │
+└─────────────────────────────────────────────────────────┘
+```
+
+**Principios aplicados**
+
+- Controladores delgados; la lógica de negocio vive en servicios.
+- Repositorios encapsulan el acceso a Postgres vía Supabase.
+- DTOs tipados y validados con Zod en el borde de la API.
+- Autenticación con JWT de Supabase; autorización por rol en middleware.
+- Vinculación médico–paciente por expediente (`owner` / `linked`) y email de contacto.
+
+---
+
+## Módulos principales
+
+| Módulo | Descripción |
+|--------|-------------|
+| **Autenticación** | Registro, login, refresh, recuperación y cambio de contraseña |
+| **Pacientes** | CRUD clínico, historial, gemela digital y panel de bienestar |
+| **Mi salud** | Perfil del paciente, consentimiento, exportación de expediente |
+| **Gemelas digitales** | Visualización corporal, zonas críticas, evolución y riesgos |
+| **Reportes IA** | Generación, versionado, regeneración y export (PDF / Excel / DOCX) |
+| **Calendario** | Citas vinculadas al expediente y eventos manuales |
+| **Mensajes** | Conversaciones bidireccionales médico ↔ paciente |
+| **Bienestar** | Logs diarios, gráficas temporales e insights en IA/exportación |
+| **Configuración** | Idioma (ES/EN), tema, notificaciones y cuenta |
+| **Onboarding** | Flujo inicial para pacientes nuevos |
+
+---
+
+## Estructura del repositorio
 
 ```
 gemela-ai/
-├── frontend/     # React + TypeScript + Tailwind CSS
-├── backend/      # Node.js + Express + TypeScript + Supabase Auth
-├── docs/         # Documentación de arquitectura
-└── package.json
+├── frontend/
+│   └── src/
+│       ├── pages/          # Vistas por ruta y rol
+│       ├── components/     # UI, gemela digital, wellness, charts
+│       ├── services/       # Cliente HTTP hacia /api
+│       ├── stores/         # Auth y settings (Zustand)
+│       ├── layouts/        # AppLayout, AuthLayout
+│       └── routes/         # Guards y rutas protegidas
+├── backend/
+│   └── src/
+│       ├── routes/         # Definición de endpoints
+│       ├── controllers/    # Entrada/salida HTTP
+│       ├── services/       # Lógica de negocio
+│       ├── repositories/   # Acceso a datos
+│       ├── middleware/     # Auth, roles, rate limit, validación
+│       ├── ai/             # Motor de análisis y proveedores IA
+│       └── scripts/        # Seed demo
+└── package.json            # Orquestación dev/build/test
 ```
+
+---
 
 ## Requisitos
 
-- Node.js 20+
+- [Node.js](https://nodejs.org) 20 o superior
 - npm 10+
-- Proyecto en [Supabase](https://supabase.com) con Auth y Postgres habilitados
+- Proyecto propio en [Supabase](https://supabase.com) (Auth + Postgres habilitados)
+- (Opcional) API key de [OpenAI](https://platform.openai.com) o [Gemini](https://ai.google.dev) para modo `live`
 
-## Inicio rápido
+---
 
-### 1. Instalar dependencias
+## Instalación y ejecución
 
 ```bash
+# 1. Dependencias
 npm install
 cd frontend && npm install
 cd ../backend && npm install
-```
 
-### 2. Configurar variables de entorno
-
-```bash
+# 2. Variables de entorno
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
-```
+# Completa backend/.env con las claves de tu proyecto Supabase
 
-Copia las claves de **Project Settings → API** en [Supabase](https://supabase.com/dashboard/project/idbxexvmiqnugzwbeywl/settings/api) a `backend/.env`:
+# 3. Verificar configuración
+npm run setup:check
 
-- `SUPABASE_URL` — ya viene en `.env.example`
-- `SUPABASE_ANON_KEY` — clave `anon` / publishable
-- `SUPABASE_SERVICE_ROLE_KEY` — clave `service_role` (secreta; solo backend)
-
-### 3. Base de datos en Supabase
-
-El esquema (tablas, RLS, políticas) vive en el [dashboard de Supabase](https://supabase.com/dashboard/project/idbxexvmiqnugzwbeywl). No hay SQL en el repositorio.
-
-Para datos demo (requiere `SUPABASE_SERVICE_ROLE_KEY`):
-
-```bash
+# 4. Esquema en Supabase (SQL editor o migraciones) + seed opcional
 npm run db:seed
-```
 
-### 4. Ejecutar frontend + backend
-
-```bash
+# 5. Desarrollo
 npm run dev
 ```
 
-- Frontend: `http://localhost:5173`
-- Backend: `http://localhost:4000`
+| Servicio | URL local |
+|----------|-----------|
+| Frontend | http://localhost:5173 |
+| Backend  | http://localhost:4000 |
 
-En desarrollo, el frontend usa un **proxy de Vite** hacia `/api` — no necesitas configurar CORS manualmente si dejas `VITE_API_URL` vacío.
+En desarrollo, [Vite](https://vite.dev) hace proxy de `/api` al backend. Mantén `VITE_API_URL` vacío en `frontend/.env` salvo que despliegues frontend y API por separado.
 
-## Credenciales demo
+---
 
-Tras ejecutar `npm run db:seed`:
+## Variables de entorno
 
-| Email                | Contraseña     | Rol       |
-|----------------------|----------------|-----------|
-| ana.torres@gemela.ai | demo1234       | Médico    |
-| maria.garcia@gemela.ai | paciente1234 | Paciente  |
-| admin@gemela.ai      | admin1234      | Admin     |
+### Backend (`backend/.env`)
 
-También puedes registrarte en `/register`.
+| Variable | Descripción |
+|----------|-------------|
+| `SUPABASE_URL` | URL del proyecto Supabase |
+| `SUPABASE_ANON_KEY` | Clave pública (anon) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Clave de servicio — **solo servidor** |
+| `CORS_ORIGIN` | Origen permitido del frontend |
+| `AI_MODE` | `mock` o `live` |
+| `AI_PROVIDER` | `openai` o `gemini` |
+| `OPENAI_API_KEY` / `GEMINI_API_KEY` | Requeridas en modo `live` |
 
-## Scripts disponibles
+### Frontend (`frontend/.env`)
 
-| Comando              | Descripción                              |
-|----------------------|------------------------------------------|
-| `npm run dev`        | Frontend + backend en paralelo         |
-| `npm run dev:frontend` | Solo frontend                          |
-| `npm run dev:backend`  | Solo backend                           |
-| `npm run build`      | Build de producción                      |
-| `npm run test`       | Tests backend + frontend                 |
-| `npm run setup:check` | Verifica que `backend/.env` tenga las claves de Supabase |
-| `npm run db:seed`    | Crear usuarios demo en Supabase + DB     |
+| Variable | Descripción |
+|----------|-------------|
+| `VITE_API_URL` | Base URL del API; vacío en local (usa proxy) |
 
-## Fases de desarrollo
+---
 
-| Fase | Estado        | Contenido                                      |
-|------|---------------|------------------------------------------------|
-| 1    | ✅ Completa    | Arquitectura, UI, Login, Dashboard             |
-| 2    | ✅ Completa    | Backend, Auth real, roles, sesión persistente   |
-| 3    | ✅ Completa    | Pacientes persistentes, Gemela Digital, reportes IA unificados |
-| 4    | ✅ Completa    | Calendario, mensajes y configuración persistentes en API       |
-| 5    | ✅ Completa    | RLS, tests, CI/CD, IA live (OpenAI/Gemini), registro sin admin |
+## Scripts
 
-## Documentación
+| Comando | Descripción |
+|---------|-------------|
+| `npm run dev` | Frontend + backend en paralelo |
+| `npm run dev:frontend` | Solo SPA |
+| `npm run dev:backend` | Solo API |
+| `npm run build` | Compilación de producción |
+| `npm run test` | Tests backend + frontend |
+| `npm run setup:check` | Valida variables Supabase en `.env` |
+| `npm run db:seed` | Datos y usuarios demo (solo entornos de desarrollo) |
 
-- [Arquitectura](./docs/architecture.md)
-- [Fase 1](./docs/phase-1.md)
-- [Sprint 1 — Integración](./docs/sprint-1.md)
+---
+
+## Seguridad
+
+- No versiones archivos `.env` ni claves en el repositorio.
+- La `SERVICE_ROLE_KEY` y las API keys de IA permanecen exclusivamente en el backend.
+- Activa RLS en tablas con datos clínicos y revisa políticas antes de producción.
+- Usa HTTPS, CORS acotado al dominio del frontend y contraseñas robustas en producción.
+- Restringe o deshabilita `db:seed` fuera de entornos locales.
+
+---
+
+**GemelaAI** — salud digital con enfoque en prevención, trazabilidad clínica y experiencia por rol.
