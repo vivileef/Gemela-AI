@@ -237,3 +237,4 @@ En desarrollo, [Vite](https://vite.dev) hace proxy de `/api` al backend. Mantén
 ---
 
 **GemelaAI** — salud digital con enfoque en prevención, trazabilidad clínica y experiencia por rol.
+
