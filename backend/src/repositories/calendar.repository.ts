@@ -49,6 +49,21 @@ export class CalendarRepository {
     return (data ?? []).map((row) => this.mapRow(row as CalendarEventRow));
   }
 
+  async findManyForPatient(patientId: string, patientName: string): Promise<CalendarEventRecord[]> {
+    const { data, error } = await this.supabase
+      .from('calendar_events')
+      .select('*')
+      .or(`patient_id.eq.${patientId},patient_name.eq.${patientName}`)
+      .order('event_date', { ascending: true })
+      .order('event_time', { ascending: true });
+
+    if (error) {
+      throw new Error(`No fue posible listar las citas del paciente: ${error.message}`);
+    }
+
+    return (data ?? []).map((row) => this.mapRow(row as CalendarEventRow));
+  }
+
   async create(ownerUserProfileId: string, input: CreateCalendarEventInput): Promise<CalendarEventRecord> {
     const { data, error } = await this.supabase
       .from('calendar_events')

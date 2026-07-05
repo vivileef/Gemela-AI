@@ -9,6 +9,7 @@ import type {
 } from '../dto/productivity.dto';
 import type { CalendarRepository } from '../repositories/calendar.repository';
 import type { MessagesRepository } from '../repositories/messages.repository';
+import type { PatientRepository } from '../repositories/patient.repository';
 import type { SettingsRepository } from '../repositories/settings.repository';
 import type { UserRepository } from '../repositories/user.repository';
 import { HttpError } from '../utils/http-error';
@@ -34,9 +35,27 @@ export class ProductivityService {
     private readonly messagesRepository: MessagesRepository,
     private readonly settingsRepository: SettingsRepository,
     private readonly userRepository: UserRepository,
+    private readonly patientRepository: PatientRepository,
   ) {}
 
   async listCalendarEvents(context: ProductivityContext): Promise<CalendarEventDto[]> {
+    const isPatientOnly =
+      context.roles.includes('paciente') &&
+      !context.roles.includes('medico') &&
+      !context.roles.includes('admin');
+
+    if (isPatientOnly) {
+      const linkedPatients = await this.patientRepository.findManyByLinkedUser(context.userProfileId);
+      const patient = linkedPatients[0];
+
+      if (!patient) {
+        return [];
+      }
+
+      const events = await this.calendarRepository.findManyForPatient(patient.id, patient.fullName);
+      return events.map((event) => this.mapCalendarEvent(event));
+    }
+
     const events = await this.calendarRepository.findManyByOwner(context.userProfileId);
     return events.map((event) => this.mapCalendarEvent(event));
   }

@@ -22,9 +22,14 @@ export const calendarRouter = Router();
 export const messagesRouter = Router();
 export const settingsRouter = Router();
 
-calendarRouter.use(createRateLimiter(), authenticateRequest, authorizeRoles('admin', 'medico'));
-calendarRouter.get('/events', calendarController.listEvents);
-calendarRouter.post('/events', validateBody(createCalendarEventSchema), calendarController.createEvent);
+calendarRouter.use(createRateLimiter(), authenticateRequest);
+calendarRouter.get('/events', authorizeRoles('admin', 'medico', 'paciente'), calendarController.listEvents);
+calendarRouter.post(
+  '/events',
+  authorizeRoles('admin', 'medico'),
+  validateBody(createCalendarEventSchema),
+  calendarController.createEvent,
+);
 
 messagesRouter.use(createRateLimiter(), authenticateRequest, authorizeRoles('admin', 'medico', 'paciente'));
 messagesRouter.get('/conversations', messagesController.listConversations);

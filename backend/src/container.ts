@@ -13,6 +13,7 @@ import { CalendarRepository } from './repositories/calendar.repository';
 import { MessagesRepository } from './repositories/messages.repository';
 import { SettingsRepository } from './repositories/settings.repository';
 import { ProductivityService } from './services/productivity.service';
+import { NotificationService } from './services/notification.service';
 
 const roleRepository = new RoleRepository(supabaseAdmin);
 const userRepository = new UserRepository(supabaseAdmin);
@@ -46,6 +47,14 @@ export const productivityService = new ProductivityService(
   messagesRepository,
   settingsRepository,
   userRepository,
+  patientRepository,
+);
+
+export const notificationService = new NotificationService(
+  calendarRepository,
+  messagesRepository,
+  aiReportRepository,
+  patientRepository,
 );
 
 export { roleService, aiService, patientService };

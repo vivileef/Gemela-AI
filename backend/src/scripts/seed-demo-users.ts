@@ -261,6 +261,7 @@ async function ensureDemoProductivity(
   messagesRepository: MessagesRepository,
   settingsRepository: SettingsRepository,
   userRepository: UserRepository,
+  patientRepository: PatientRepository,
 ): Promise<void> {
   const existingEvents = await calendarRepository.findManyByOwner(medicoProfileId);
 
@@ -284,6 +285,31 @@ async function ensureDemoProductivity(
       notes: 'Confirmar cambios recientes y ajustar recomendaciones.',
     });
     console.log('Created demo calendar events.');
+  }
+
+  const pacienteProfile = await userRepository.findByEmail('maria.garcia@gemela.ai');
+
+  if (pacienteProfile) {
+    const linkedPatients = await patientRepository.findManyByLinkedUser(pacienteProfile.id);
+    const mariaPatient = linkedPatients[0];
+
+    if (mariaPatient) {
+      const mariaEvents = await calendarRepository.findManyForPatient(mariaPatient.id, mariaPatient.fullName);
+
+      if (mariaEvents.length === 0) {
+        await calendarRepository.create(medicoProfileId, {
+          patientId: mariaPatient.id,
+          patientName: mariaPatient.fullName,
+          title: 'Control ginecológico',
+          date: '2026-07-10',
+          time: '10:00',
+          location: 'Consultorio 2',
+          status: 'programada',
+          notes: 'Revisión de ciclo menstrual y seguimiento general.',
+        });
+        console.log('Created demo appointment for maria.garcia@gemela.ai.');
+      }
+    }
   }
 
   const medicoConversations = await messagesRepository.findConversationsByOwner(medicoProfileId);
@@ -421,6 +447,7 @@ async function main(): Promise<void> {
       messagesRepository,
       settingsRepository,
       userRepository,
+      patientRepository,
     );
   }
 

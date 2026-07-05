@@ -5,6 +5,7 @@ import { aiRouter } from './ai.routes';
 import { reportsRouter } from './reports.routes';
 import { patientsRouter } from './patients.routes';
 import { calendarRouter, messagesRouter, settingsRouter } from './productivity.routes';
+import { notificationsRouter } from './notifications.routes';
 
 export const apiRouter = Router();
 
@@ -16,3 +17,4 @@ apiRouter.use('/reports', reportsRouter);
 apiRouter.use('/calendar', calendarRouter);
 apiRouter.use('/messages', messagesRouter);
 apiRouter.use('/settings', settingsRouter);
+apiRouter.use('/notifications', notificationsRouter);

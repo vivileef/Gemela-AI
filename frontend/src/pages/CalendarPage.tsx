@@ -12,6 +12,7 @@ import {
   patientsService,
 } from '@/services/patients.service';
 import { productivityService } from '@/services/productivity.service';
+import { useAuthStore } from '@/stores/auth.store';
 import type { CalendarEvent, EventStatus, Patient } from '@/types';
 
 const statusLabel: Record<EventStatus, string> = {
@@ -64,7 +65,13 @@ function sortEvents(events: CalendarEvent[]): CalendarEvent[] {
   return [...events].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 }
 
+function buildSinglePatientEvents(patient: Patient): CalendarEvent[] {
+  return buildPatientEvents([patient]);
+}
+
 export function CalendarPage() {
+  const user = useAuthStore((state) => state.user);
+  const isPatient = user?.role === 'paciente';
   const [patients, setPatients] = useState<Patient[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
@@ -86,6 +93,24 @@ export function CalendarPage() {
     if (showLoading) setIsLoading(true);
     setError(null);
     try {
+      if (isPatient) {
+        const [profile, manualEvents] = await Promise.all([
+          patientsService.getMyProfile(),
+          productivityService.listEvents(),
+        ]);
+        const nextEvents = sortEvents([
+          ...buildSinglePatientEvents(profile),
+          ...manualEvents,
+        ]);
+        setPatients([profile]);
+        setEvents(nextEvents);
+        setSelectedEvent((current) => {
+          if (preferredEventId) return nextEvents.find((e) => e.id === preferredEventId) ?? nextEvents[0] ?? null;
+          return current && nextEvents.some((e) => e.id === current.id) ? current : nextEvents[0] ?? null;
+        });
+        return;
+      }
+
       const [nextPatients, manualEvents] = await Promise.all([
         patientsService.listPatients(),
         productivityService.listEvents(),
@@ -107,7 +132,7 @@ export function CalendarPage() {
     } finally {
       if (showLoading) setIsLoading(false);
     }
-  }, []);
+  }, [isPatient]);
 
   useEffect(() => {
     void loadEvents();
@@ -137,19 +162,25 @@ export function CalendarPage() {
 
   return (
     <AppLayout
-      title="Calendario"
+      title={isPatient ? 'Mis citas' : 'Calendario'}
       actions={
-        <Button size="sm" onClick={() => setShowForm(true)} disabled={!patients.length}>
-          <Plus className="h-4 w-4" />
-          Nuevo evento
-        </Button>
+        !isPatient ? (
+          <Button size="sm" onClick={() => setShowForm(true)} disabled={!patients.length}>
+            <Plus className="h-4 w-4" />
+            Nuevo evento
+          </Button>
+        ) : undefined
       }
     >
       <PageErrorBanner error={error} onRetry={() => void loadEvents()} />
 
       <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
         <Card padding="sm" className="flex flex-col overflow-hidden">
-          <CardHeader title={`Eventos (${events.length})`} className="mb-2" />
+          <CardHeader
+            title={`Eventos (${events.length})`}
+            className="mb-2"
+            subtitle={isPatient ? 'Citas programadas y tu historial clínico' : undefined}
+          />
           <div className="flex-1 space-y-2 overflow-y-auto pr-1">
             {isLoading ? (
               <p className="text-sm text-[var(--text-muted)]">Cargando...</p>
@@ -186,7 +217,7 @@ export function CalendarPage() {
               <CardHeader title={selectedEvent.title} action={<Badge variant={statusVariant[selectedEvent.status]}>{statusLabel[selectedEvent.status]}</Badge>} />
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-xl border border-[var(--border)] p-3">
-                  <p className="text-[var(--text-muted)]">Paciente</p>
+                  <p className="text-[var(--text-muted)]">{isPatient ? 'Profesional' : 'Paciente'}</p>
                   <p className="font-medium text-[var(--text)]">{selectedEvent.patientName}</p>
                 </div>
                 <div className="rounded-xl border border-[var(--border)] p-3">
@@ -214,6 +245,7 @@ export function CalendarPage() {
         </Card>
       </div>
 
+      {!isPatient && (
       <Modal open={showForm} title="Nuevo evento" onClose={() => setShowForm(false)} className="max-w-xl">
         <form id="event-form" className="space-y-4" onSubmit={handleSubmit}>
           <Input
@@ -293,6 +325,7 @@ export function CalendarPage() {
           </Button>
         </div>
       </Modal>
+      )}
     </AppLayout>
   );
 }

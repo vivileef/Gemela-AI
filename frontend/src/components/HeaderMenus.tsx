@@ -12,85 +12,73 @@ import {
 } from 'lucide-react';
 import { DropdownDivider, DropdownItem, DropdownLabel, DropdownMenu } from '@/components/ui/DropdownMenu';
 import { t } from '@/lib/i18n';
-import { patientsService } from '@/services/patients.service';
-import { productivityService } from '@/services/productivity.service';
+import { notificationsService } from '@/services/notifications.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import type { AppLanguage } from '@/types';
 
-interface NotificationItem {
-  id: string;
-  title: string;
-  body: string;
-  href: string;
-}
-
 export function NotificationsMenu() {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<NotificationItem[]>([]);
+  const [items, setItems] = useState<Awaited<ReturnType<typeof notificationsService.list>>>([]);
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
   const language = useSettingsStore((state) => state.settings?.language ?? 'es');
+  const notificationsEnabled = useSettingsStore((state) => state.settings?.notifications ?? true);
+  const token = useAuthStore((state) => state.token);
 
   useEffect(() => {
-    if (!open) return;
+    if (!token || !notificationsEnabled) {
+      setItems([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadNotifications() {
+      try {
+        const nextItems = await notificationsService.list();
+        if (!cancelled) {
+          setItems(nextItems);
+        }
+      } catch {
+        if (!cancelled) {
+          setItems([]);
+        }
+      }
+    }
+
+    void loadNotifications();
+    const interval = window.setInterval(() => {
+      void loadNotifications();
+    }, 30000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [token, notificationsEnabled]);
+
+  useEffect(() => {
+    if (!open || !token || !notificationsEnabled) {
+      return;
+    }
 
     async function loadNotifications() {
       setIsLoading(true);
       try {
-        const [patients, conversations] = await Promise.all([
-          patientsService.listPatients(),
-          productivityService.listConversations(),
-        ]);
-
-        const nextItems: NotificationItem[] = [];
-
-        for (const patient of patients.filter((entry) => entry.riskLevel === 'high').slice(0, 3)) {
-          nextItems.push({
-            id: `risk-${patient.id}`,
-            title: 'Alerta clínica',
-            body: `${patient.fullName} requiere revisión prioritaria.`,
-            href: '/digital-twins',
-          });
-        }
-
-        for (const conversation of conversations.filter((entry) => entry.unread > 0).slice(0, 3)) {
-          nextItems.push({
-            id: `msg-${conversation.id}`,
-            title: 'Mensaje nuevo',
-            body: `${conversation.name}: ${conversation.unread} sin leer`,
-            href: '/messages',
-          });
-        }
-
-        if (!nextItems.length) {
-          nextItems.push({
-            id: 'empty',
-            title: 'Sin alertas',
-            body: 'No hay notificaciones pendientes por ahora.',
-            href: '/dashboard',
-          });
-        }
-
+        const nextItems = await notificationsService.list();
         setItems(nextItems);
       } catch {
-        setItems([
-          {
-            id: 'error',
-            title: 'Notificaciones',
-            body: 'No fue posible cargar las alertas.',
-            href: '/dashboard',
-          },
-        ]);
+        setItems([]);
       } finally {
         setIsLoading(false);
       }
     }
 
     void loadNotifications();
-  }, [open]);
+  }, [open, token, notificationsEnabled]);
 
-  const unreadCount = items.filter((item) => item.id !== 'empty' && item.id !== 'error').length;
+  const unreadCount = items.length;
 
   return (
     <DropdownMenu
@@ -120,7 +108,7 @@ export function NotificationsMenu() {
       <div className="max-h-80 overflow-y-auto py-1">
         {isLoading ? (
           <p className="px-4 py-3 text-sm text-[var(--text-muted)]">{t('loading', language)}</p>
-        ) : (
+        ) : items.length ? (
           items.map((item) => (
             <DropdownItem
               key={item.id}
@@ -135,6 +123,8 @@ export function NotificationsMenu() {
               </span>
             </DropdownItem>
           ))
+        ) : (
+          <p className="px-4 py-3 text-sm text-[var(--text-muted)]">No hay notificaciones pendientes.</p>
         )}
       </div>
     </DropdownMenu>

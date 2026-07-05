@@ -13,6 +13,7 @@ import { EvolutionChart } from '@/components/charts/EvolutionChart';
 import { Card } from '@/components/ui/Card';
 import { DashboardEmptyState } from '@/components/dashboard/DashboardEmptyState';
 import { DashboardSectionHeader } from '@/components/dashboard/DashboardSectionHeader';
+import { PatientDashboardView } from '@/components/dashboard/PatientDashboardView';
 import { RecentActivityPanel } from '@/components/dashboard/RecentActivityPanel';
 import { ChartCardSkeleton, StatCardSkeleton } from '@/components/ui/Skeleton';
 import { StatCard } from '@/components/ui/StatCard';
@@ -244,6 +245,14 @@ export function DashboardPage() {
   const patientEvolution = useMemo(() => buildPatientEvolution(patients), [patients]);
   const riskSummary = useMemo(() => buildRiskSummary(patients), [patients]);
   const recentActivities = useMemo(() => buildRecentActivity(patients, reports), [patients, reports]);
+
+  if (!isClinicalUser) {
+    return (
+      <AppLayout title="Mi resumen">
+        <PatientDashboardView />
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout title="Dashboard">

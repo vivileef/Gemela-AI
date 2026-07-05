@@ -8,7 +8,7 @@ export const ROUTE_ACCESS: Record<string, UserRole[]> = {
   '/digital-twins': ['admin', 'medico', 'paciente'],
   '/consultations': ['admin', 'medico'],
   '/reports': ['admin', 'medico', 'paciente'],
-  '/calendar': ['admin', 'medico'],
+  '/calendar': ['admin', 'medico', 'paciente'],
   '/messages': ['admin', 'medico', 'paciente'],
   '/settings': ['admin', 'medico', 'paciente'],
 };
@@ -20,7 +20,7 @@ export const NAV_ITEMS = [
   { label: 'Gemelas Digitales', path: '/digital-twins', icon: 'UserCircle' as const, roles: ['admin', 'medico', 'paciente'] as UserRole[] },
   { label: 'Consultas IA', path: '/consultations', icon: 'Brain' as const, roles: ['admin', 'medico'] as UserRole[] },
   { label: 'Reportes', path: '/reports', icon: 'FileText' as const, roles: ['admin', 'medico', 'paciente'] as UserRole[] },
-  { label: 'Calendario', path: '/calendar', icon: 'Calendar' as const, roles: ['admin', 'medico'] as UserRole[] },
+  { label: 'Calendario', path: '/calendar', icon: 'Calendar' as const, roles: ['admin', 'medico', 'paciente'] as UserRole[] },
   { label: 'Mensajes', path: '/messages', icon: 'MessageSquare' as const, roles: ['admin', 'medico', 'paciente'] as UserRole[] },
   { label: 'Configuración', path: '/settings', icon: 'Settings' as const, roles: ['admin', 'medico', 'paciente'] as UserRole[] },
 ];

@@ -8,7 +8,7 @@ describe('roles access matrix', () => {
     expect(canAccessRoute('/reports', 'paciente')).toBe(true);
     expect(canAccessRoute('/messages', 'paciente')).toBe(true);
     expect(canAccessRoute('/patients', 'paciente')).toBe(false);
-    expect(canAccessRoute('/calendar', 'paciente')).toBe(false);
+    expect(canAccessRoute('/calendar', 'paciente')).toBe(true);
   });
 
   it('medico accede a rutas clínicas', () => {
@@ -28,6 +28,7 @@ describe('roles access matrix', () => {
 
     expect(pacienteNav.some((item) => item.path === '/my-health')).toBe(true);
     expect(pacienteNav.some((item) => item.path === '/patients')).toBe(false);
+    expect(pacienteNav.some((item) => item.path === '/calendar')).toBe(true);
     expect(medicoNav.some((item) => item.path === '/patients')).toBe(true);
   });
 });
