@@ -6,3 +6,4 @@ dist
 !.env.example
 backend/.env
 frontend/.env
+.tmp-supabase-keys.json
