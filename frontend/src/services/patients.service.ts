@@ -1,6 +1,6 @@
 import { apiFetch, ApiError } from '@/lib/api';
 import { getAuthToken, mapServiceError } from '@/services/service.utils';
-import type { DigitalTwinSummary, HistoryCategory, Patient } from '@/types';
+import type { DigitalTwinSummary, HistoryCategory, Patient, PatientSelfProfile } from '@/types';
 
 export class PatientsServiceError extends Error {
   constructor(message: string) {
@@ -94,7 +94,7 @@ class PatientsService {
     }
   }
 
-  async getMyProfile(): Promise<Patient> {
+  async getMyProfile(): Promise<PatientSelfProfile> {
     const token = getAuthToken();
 
     if (!token) {
@@ -102,13 +102,13 @@ class PatientsService {
     }
 
     try {
-      return await apiFetch<Patient>('/api/patients/me', { token });
+      return await apiFetch<PatientSelfProfile>('/api/patients/me', { token });
     } catch (error) {
       mapServiceError(error, 'No fue posible cargar tu perfil clínico.', PatientsServiceError);
     }
   }
 
-  async updateMyProfile(input: SelfPatientInput): Promise<Patient> {
+  async updateMyProfile(input: SelfPatientInput): Promise<PatientSelfProfile> {
     const token = getAuthToken();
 
     if (!token) {
@@ -116,7 +116,7 @@ class PatientsService {
     }
 
     try {
-      const patient = await apiFetch<Patient>('/api/patients/me', {
+      const patient = await apiFetch<PatientSelfProfile>('/api/patients/me', {
         method: 'PATCH',
         token,
         body: input,
@@ -127,6 +127,57 @@ class PatientsService {
     } catch (error) {
       mapServiceError(error, 'No fue posible guardar tu perfil clínico.', PatientsServiceError);
     }
+  }
+
+  async updateMyConsent(accepted: boolean): Promise<PatientSelfProfile> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new PatientsServiceError('Debes iniciar sesión para registrar tu consentimiento.');
+    }
+
+    try {
+      const patient = await apiFetch<PatientSelfProfile>('/api/patients/me/consent', {
+        method: 'PATCH',
+        token,
+        body: { accepted },
+      });
+
+      notifyPatientsChanged();
+      return patient;
+    } catch (error) {
+      mapServiceError(error, 'No fue posible registrar tu consentimiento.', PatientsServiceError);
+    }
+  }
+
+  async downloadMyRecordExport(format: 'json' | 'pdf' | 'xlsx'): Promise<void> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new PatientsServiceError('Debes iniciar sesión para exportar tu expediente.');
+    }
+
+    const response = await fetch(`${import.meta.env.VITE_API_URL ?? ''}/api/patients/me/export?format=${format}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+      throw new PatientsServiceError(payload?.message ?? 'No fue posible exportar tu expediente.');
+    }
+
+    const blob = await response.blob();
+    const contentDisposition = response.headers.get('Content-Disposition');
+    const match = /filename="([^"]+)"/i.exec(contentDisposition ?? '');
+    const filename = match?.[1] ?? `expediente.${format}`;
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 
   async savePatient(input: PatientInput, patientId?: string): Promise<Patient> {

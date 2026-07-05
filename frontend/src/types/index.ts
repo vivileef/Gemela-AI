@@ -95,6 +95,13 @@ export interface PatientMenstrualCycle {
   cycleLength: number;
 }
 
+export interface CareTeamMember {
+  id: string;
+  name: string;
+  email: string;
+  roleLabel: string;
+}
+
 export interface Patient {
   id: string;
   fullName: string;
@@ -116,6 +123,13 @@ export interface Patient {
   history: MedicalHistoryEntry[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PatientSelfProfile extends Patient {
+  careTeam: CareTeamMember | null;
+  healthDataConsent: boolean;
+  healthDataConsentAt: string | null;
+  healthDataConsentVersion: string;
 }
 
 export interface TwinIndicator {

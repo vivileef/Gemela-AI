@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { HeartPulse, Save } from 'lucide-react';
+import { Download, HeartPulse, MessageSquare, Save, ShieldCheck, Stethoscope } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -9,7 +10,7 @@ import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatDate } from '@/lib/utils';
 import { patientsService } from '@/services/patients.service';
-import type { Patient, PatientRiskLevel, PatientStatus } from '@/types';
+import type { Patient, PatientRiskLevel, PatientSelfProfile, PatientStatus } from '@/types';
 
 interface HealthFormState {
   fullName: string;
@@ -81,10 +82,12 @@ function patientToForm(patient: Patient): HealthFormState {
 }
 
 export function MyHealthPage() {
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [patient, setPatient] = useState<PatientSelfProfile | null>(null);
   const [form, setForm] = useState<HealthFormState | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isConsentSaving, setIsConsentSaving] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -147,6 +150,35 @@ export function MyHealthPage() {
       setError(saveError instanceof Error ? saveError.message : 'No fue posible guardar los cambios.');
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function handleAcceptConsent() {
+    setIsConsentSaving(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const updated = await patientsService.updateMyConsent(true);
+      setPatient(updated);
+      setSuccess('Consentimiento de datos de salud registrado correctamente.');
+    } catch (consentError) {
+      setError(consentError instanceof Error ? consentError.message : 'No fue posible registrar el consentimiento.');
+    } finally {
+      setIsConsentSaving(false);
+    }
+  }
+
+  async function handleExport(format: 'json' | 'pdf' | 'xlsx') {
+    setIsExporting(true);
+    setError(null);
+
+    try {
+      await patientsService.downloadMyRecordExport(format);
+    } catch (exportError) {
+      setError(exportError instanceof Error ? exportError.message : 'No fue posible exportar tu expediente.');
+    } finally {
+      setIsExporting(false);
     }
   }
 
@@ -286,6 +318,107 @@ export function MyHealthPage() {
           </Card>
 
           <div className="space-y-4">
+            <Card padding="lg">
+              <CardHeader title="Equipo médico" subtitle="Profesional responsable de tu expediente" />
+              {patient.careTeam ? (
+                <div className="space-y-3 text-sm">
+                  <div className="flex items-start gap-3 rounded-xl border border-[var(--border)] px-3 py-3">
+                    <span className="rounded-xl bg-primary-50 p-2 text-primary-600">
+                      <Stethoscope className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="font-medium text-[var(--text)]">{patient.careTeam.name}</p>
+                      <p className="text-[var(--text-muted)]">{patient.careTeam.roleLabel}</p>
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">{patient.careTeam.email}</p>
+                    </div>
+                  </div>
+                  <Link
+                    to="/messages"
+                    className="inline-flex items-center gap-2 text-sm font-medium text-primary-600 hover:text-primary-700"
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                    Enviar mensaje
+                  </Link>
+                </div>
+              ) : (
+                <p className="text-sm text-[var(--text-muted)]">
+                  Tu expediente aún no está vinculado a un médico. Puedes completar tu perfil y contactar al equipo por mensajes.
+                </p>
+              )}
+            </Card>
+
+            <Card padding="lg">
+              <CardHeader title="Consentimiento de datos" subtitle="Privacidad de tu información de salud" />
+              <div className="space-y-3 text-sm">
+                <p className="text-[var(--text-muted)]">
+                  Autorizo el tratamiento de mis datos clínicos en GemelaAI para seguimiento médico, análisis IA y
+                  comunicación con mi equipo de salud. Versión {patient.healthDataConsentVersion}.
+                </p>
+                {patient.healthDataConsent ? (
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-emerald-700">
+                    <div className="flex items-center gap-2 font-medium">
+                      <ShieldCheck className="h-4 w-4" />
+                      Consentimiento aceptado
+                    </div>
+                    {patient.healthDataConsentAt ? (
+                      <p className="mt-1 text-xs">
+                        Registrado el {formatDate(patient.healthDataConsentAt)}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <Button type="button" onClick={() => void handleAcceptConsent()} isLoading={isConsentSaving}>
+                    <ShieldCheck className="h-4 w-4" />
+                    Aceptar consentimiento
+                  </Button>
+                )}
+              </div>
+            </Card>
+
+            <Card padding="lg">
+              <CardHeader title="Exportar expediente" subtitle="Descarga completa de tu ficha clínica" />
+              <p className="mb-4 text-sm text-[var(--text-muted)]">
+                Incluye perfil, historial, equipo médico y resumen de reportes IA.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!patient.healthDataConsent || isExporting}
+                  onClick={() => void handleExport('pdf')}
+                >
+                  <Download className="h-4 w-4" />
+                  PDF
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!patient.healthDataConsent || isExporting}
+                  onClick={() => void handleExport('xlsx')}
+                >
+                  <Download className="h-4 w-4" />
+                  Excel
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!patient.healthDataConsent || isExporting}
+                  onClick={() => void handleExport('json')}
+                >
+                  <Download className="h-4 w-4" />
+                  JSON
+                </Button>
+              </div>
+              {!patient.healthDataConsent ? (
+                <p className="mt-3 text-xs text-amber-600">
+                  Debes aceptar el consentimiento para exportar tu expediente.
+                </p>
+              ) : null}
+            </Card>
+
             <Card padding="lg">
               <CardHeader title="Indicadores" />
               <div className="space-y-3 text-sm">

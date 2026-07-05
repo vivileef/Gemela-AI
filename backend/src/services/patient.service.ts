@@ -1,17 +1,30 @@
 import type {
   AddHistoryEntryInput,
+  CareTeamMemberDto,
   CreatePatientInput,
   DigitalTwinSummaryDto,
   PatientDto,
+  PatientSelfProfileDto,
   PatientRiskLevel,
   PatientStatus,
+  RecordExportFormat,
+  UpdateConsentInput,
   UpdatePatientInput,
   UpdateSelfPatientInput,
 } from '../dto/patient.dto';
+import { CURRENT_CONSENT_VERSION } from '../dto/patient.dto';
 import type { PatientAiInput } from '../dto/ai.dto';
 import { HttpError } from '../utils/http-error';
 import type { PatientRecord } from '../repositories/db.types';
+import type { AiReportRepository } from '../repositories/ai-report.repository';
 import type { PatientRepository } from '../repositories/patient.repository';
+import type { UserRepository } from '../repositories/user.repository';
+import {
+  buildRecordExportBuffer,
+  buildRecordFilename,
+  getRecordExportMimeType,
+  type ExportableMedicalRecord,
+} from './record-export.service';
 
 interface PatientAccessContext {
   userProfileId: string;
@@ -19,7 +32,11 @@ interface PatientAccessContext {
 }
 
 export class PatientService {
-  constructor(private readonly patientRepository: PatientRepository) {}
+  constructor(
+    private readonly patientRepository: PatientRepository,
+    private readonly userRepository: UserRepository,
+    private readonly aiReportRepository: AiReportRepository,
+  ) {}
 
   async listPatients(context: PatientAccessContext): Promise<PatientDto[]> {
     const patients = context.roles.includes('admin')
@@ -88,13 +105,13 @@ export class PatientService {
     return this.mapToDto(patient);
   }
 
-  async getSelfProfile(context: PatientAccessContext): Promise<PatientDto> {
+  async getSelfProfile(context: PatientAccessContext): Promise<PatientSelfProfileDto> {
     this.assertIsPatient(context);
     const patient = await this.requireLinkedPatient(context.userProfileId);
-    return this.mapToDto(patient);
+    return this.mapToSelfDto(patient);
   }
 
-  async updateSelfProfile(context: PatientAccessContext, input: UpdateSelfPatientInput): Promise<PatientDto> {
+  async updateSelfProfile(context: PatientAccessContext, input: UpdateSelfPatientInput): Promise<PatientSelfProfileDto> {
     this.assertIsPatient(context);
     const existing = await this.requireLinkedPatient(context.userProfileId);
     const metrics = this.calculateMetrics(input, existing.history);
@@ -105,7 +122,60 @@ export class PatientService {
       profileCompleted: input.profileCompleted ?? existing.profileCompleted,
     });
 
-    return this.mapToDto(patient);
+    return this.mapToSelfDto(patient);
+  }
+
+  async updateSelfConsent(context: PatientAccessContext, input: UpdateConsentInput): Promise<PatientSelfProfileDto> {
+    this.assertIsPatient(context);
+    const existing = await this.requireLinkedPatient(context.userProfileId);
+
+    if (!input.accepted) {
+      throw new HttpError(400, 'Debes aceptar el consentimiento para continuar usando tu expediente clínico.');
+    }
+
+    const patient = await this.patientRepository.updateConsent(existing.id, {
+      accepted: true,
+      version: CURRENT_CONSENT_VERSION,
+    });
+
+    return this.mapToSelfDto(patient);
+  }
+
+  async exportSelfRecord(
+    context: PatientAccessContext,
+    format: RecordExportFormat,
+  ): Promise<{ buffer: Buffer; filename: string; mimeType: string }> {
+    this.assertIsPatient(context);
+    const patient = await this.requireLinkedPatient(context.userProfileId);
+
+    if (!patient.healthDataConsent) {
+      throw new HttpError(403, 'Debes aceptar el consentimiento de datos de salud antes de exportar tu expediente.');
+    }
+
+    const selfProfile = await this.mapToSelfDto(patient);
+    const reports = await this.aiReportRepository.findManyByLinkedPatientUser(context.userProfileId);
+    const exportable: ExportableMedicalRecord = {
+      patient: this.mapToDto(patient),
+      careTeam: selfProfile.careTeam,
+      healthDataConsent: patient.healthDataConsent,
+      healthDataConsentAt: patient.healthDataConsentAt?.toISOString() ?? null,
+      healthDataConsentVersion: patient.healthDataConsentVersion,
+      reports: reports.map((report) => ({
+        id: report.id,
+        summary: report.summary,
+        healthScore: report.healthScore,
+        createdAt: report.createdAt.toISOString(),
+      })),
+      exportedAt: new Date().toISOString(),
+    };
+
+    const buffer = await buildRecordExportBuffer(exportable, format);
+
+    return {
+      buffer,
+      filename: buildRecordFilename(exportable, format),
+      mimeType: getRecordExportMimeType(format),
+    };
   }
 
   async deletePatient(context: PatientAccessContext, patientId: string): Promise<void> {
@@ -404,6 +474,35 @@ export class PatientService {
       menstrualCycle: patient.menstrualCycle,
       pregnancies: patient.pregnancies,
       observations: patient.observations,
+    };
+  }
+
+  private async resolveCareTeam(patient: PatientRecord): Promise<CareTeamMemberDto | null> {
+    if (patient.ownerUserProfileId === patient.linkedUserProfileId) {
+      return null;
+    }
+
+    const doctor = await this.userRepository.findById(patient.ownerUserProfileId);
+
+    if (!doctor) {
+      return null;
+    }
+
+    return {
+      id: doctor.id,
+      name: doctor.fullName,
+      email: doctor.email,
+      roleLabel: 'Médico responsable',
+    };
+  }
+
+  private async mapToSelfDto(patient: PatientRecord): Promise<PatientSelfProfileDto> {
+    return {
+      ...this.mapToDto(patient),
+      careTeam: await this.resolveCareTeam(patient),
+      healthDataConsent: patient.healthDataConsent,
+      healthDataConsentAt: patient.healthDataConsentAt?.toISOString() ?? null,
+      healthDataConsentVersion: patient.healthDataConsentVersion,
     };
   }
 

@@ -2,6 +2,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { MedicalHistoryRecord, PatientRecord } from './db.types';
 import type { AddHistoryEntryInput, CreatePatientInput, UpdatePatientInput } from '../dto/patient.dto';
 
+const PATIENT_SELECT_FIELDS =
+  'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, profile_completed, health_data_consent, health_data_consent_at, health_data_consent_version, created_at, updated_at';
+
 type PatientRow = {
   id: string;
   owner_user_profile_id: string;
@@ -22,6 +25,9 @@ type PatientRow = {
   risk_level: string;
   status: string;
   profile_completed: boolean;
+  health_data_consent: boolean;
+  health_data_consent_at: string | null;
+  health_data_consent_version: string;
   created_at: string;
   updated_at: string;
 };
@@ -43,7 +49,7 @@ export class PatientRepository {
     const { data, error } = await this.supabase
       .from('patients')
       .select(
-        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, profile_completed, created_at, updated_at',
+        PATIENT_SELECT_FIELDS,
       )
       .eq('owner_user_profile_id', ownerUserProfileId)
       .order('updated_at', { ascending: false });
@@ -60,7 +66,7 @@ export class PatientRepository {
     const { data, error } = await this.supabase
       .from('patients')
       .select(
-        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, profile_completed, created_at, updated_at',
+        PATIENT_SELECT_FIELDS,
       )
       .order('updated_at', { ascending: false });
 
@@ -76,7 +82,7 @@ export class PatientRepository {
     const { data, error } = await this.supabase
       .from('patients')
       .select(
-        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, profile_completed, created_at, updated_at',
+        PATIENT_SELECT_FIELDS,
       )
       .eq('id', id)
       .maybeSingle();
@@ -96,7 +102,7 @@ export class PatientRepository {
     const { data, error } = await this.supabase
       .from('patients')
       .select(
-        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, profile_completed, created_at, updated_at',
+        PATIENT_SELECT_FIELDS,
       )
       .eq('linked_user_profile_id', linkedUserProfileId)
       .order('updated_at', { ascending: false });
@@ -113,7 +119,7 @@ export class PatientRepository {
     const { data, error } = await this.supabase
       .from('patients')
       .select(
-        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, profile_completed, created_at, updated_at',
+        PATIENT_SELECT_FIELDS,
       )
       .is('linked_user_profile_id', null)
       .ilike('contact_email', email)
@@ -140,7 +146,7 @@ export class PatientRepository {
       .eq('id', patientId)
       .is('linked_user_profile_id', null)
       .select(
-        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, profile_completed, created_at, updated_at',
+        PATIENT_SELECT_FIELDS,
       )
       .single();
 
@@ -184,7 +190,7 @@ export class PatientRepository {
         profile_completed: input.profileCompleted ?? false,
       })
       .select(
-        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, profile_completed, created_at, updated_at',
+        PATIENT_SELECT_FIELDS,
       )
       .single();
 
@@ -226,7 +232,7 @@ export class PatientRepository {
       })
       .eq('id', id)
       .select(
-        'id, owner_user_profile_id, linked_user_profile_id, contact_email, full_name, age, weight_kg, height_cm, bmi, blood_pressure, medical_history_summary, medications, allergies, menstrual_cycle, pregnancies, observations, risk_level, status, profile_completed, created_at, updated_at',
+        PATIENT_SELECT_FIELDS,
       )
       .single();
 
@@ -243,6 +249,28 @@ export class PatientRepository {
     if (error) {
       throw new Error(`No fue posible eliminar el paciente: ${error.message}`);
     }
+  }
+
+  async updateConsent(
+    id: string,
+    input: { accepted: boolean; version: string },
+  ): Promise<PatientRecord> {
+    const { data, error } = await this.supabase
+      .from('patients')
+      .update({
+        health_data_consent: input.accepted,
+        health_data_consent_at: input.accepted ? new Date().toISOString() : null,
+        health_data_consent_version: input.version,
+      })
+      .eq('id', id)
+      .select(PATIENT_SELECT_FIELDS)
+      .single();
+
+    if (error || !data) {
+      throw new Error(`No fue posible actualizar el consentimiento: ${error?.message ?? 'sin datos'}`);
+    }
+
+    return this.mapPatientRow(data as PatientRow);
   }
 
   async addHistoryEntry(patientId: string, input: AddHistoryEntryInput): Promise<MedicalHistoryRecord> {
@@ -286,6 +314,9 @@ export class PatientRepository {
       pregnancies: row.pregnancies,
       observations: row.observations,
       profileCompleted: row.profile_completed,
+      healthDataConsent: row.health_data_consent,
+      healthDataConsentAt: row.health_data_consent_at ? new Date(row.health_data_consent_at) : null,
+      healthDataConsentVersion: row.health_data_consent_version,
       riskLevel: row.risk_level as PatientRecord['riskLevel'],
       status: row.status as PatientRecord['status'],
       history,

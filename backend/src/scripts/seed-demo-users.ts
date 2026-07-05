@@ -7,6 +7,7 @@ import { RoleService } from '../services/role.service';
 import { PatientService } from '../services/patient.service';
 import { CalendarRepository } from '../repositories/calendar.repository';
 import { MessagesRepository } from '../repositories/messages.repository';
+import { AiReportRepository } from '../repositories/ai-report.repository';
 import { SettingsRepository } from '../repositories/settings.repository';
 
 interface DemoUser {
@@ -425,7 +426,7 @@ async function main(): Promise<void> {
   const messagesRepository = new MessagesRepository(supabaseAdmin);
   const settingsRepository = new SettingsRepository(supabaseAdmin);
   const roleService = new RoleService(roleRepository);
-  const patientService = new PatientService(patientRepository);
+  const patientService = new PatientService(patientRepository, userRepository, new AiReportRepository(supabaseAdmin));
 
   await roleService.ensureDefaultRoles();
 

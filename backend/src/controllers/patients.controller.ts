@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import type { PatientService } from '../services/patient.service';
+import { recordExportFormatSchema } from '../dto/patient.dto';
 import { asyncHandler } from '../utils/async-handler';
 import { HttpError } from '../utils/http-error';
 
@@ -140,5 +141,43 @@ export class PatientsController {
       message: 'Perfil clínico actualizado correctamente.',
       data: patient,
     });
+  });
+
+  updateMyConsent = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    if (!req.auth) {
+      throw new HttpError(401, 'No se pudo validar la sesión del usuario.');
+    }
+
+    const patient = await this.patientService.updateSelfConsent(
+      { userProfileId: req.auth.userProfileId, roles: req.auth.roles },
+      req.body,
+    );
+
+    res.status(200).json({
+      message: 'Consentimiento registrado correctamente.',
+      data: patient,
+    });
+  });
+
+  exportMe = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    if (!req.auth) {
+      throw new HttpError(401, 'No se pudo validar la sesión del usuario.');
+    }
+
+    const formatInput = typeof req.query.format === 'string' ? req.query.format : 'pdf';
+    const parsedFormat = recordExportFormatSchema.safeParse(formatInput);
+
+    if (!parsedFormat.success) {
+      throw new HttpError(400, 'Formato de exportación no válido. Usa json, pdf o xlsx.');
+    }
+
+    const exported = await this.patientService.exportSelfRecord(
+      { userProfileId: req.auth.userProfileId, roles: req.auth.roles },
+      parsedFormat.data,
+    );
+
+    res.setHeader('Content-Type', exported.mimeType);
+    res.setHeader('Content-Disposition', `attachment; filename="${exported.filename}"`);
+    res.status(200).send(exported.buffer);
   });
 }

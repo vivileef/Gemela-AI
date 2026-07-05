@@ -93,6 +93,9 @@ export interface PatientRecord {
   pregnancies: number;
   observations: string;
   profileCompleted: boolean;
+  healthDataConsent: boolean;
+  healthDataConsentAt: Date | null;
+  healthDataConsentVersion: string;
   riskLevel: 'low' | 'medium' | 'high';
   status: 'stable' | 'monitoring' | 'attention';
   history: MedicalHistoryRecord[];

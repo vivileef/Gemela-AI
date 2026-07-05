@@ -24,7 +24,7 @@ const calendarRepository = new CalendarRepository(supabaseAdmin);
 const messagesRepository = new MessagesRepository(supabaseAdmin);
 const settingsRepository = new SettingsRepository(supabaseAdmin);
 const roleService = new RoleService(roleRepository);
-const patientService = new PatientService(patientRepository);
+const patientService = new PatientService(patientRepository, userRepository, aiReportRepository);
 const aiStrategy = createAiStrategy();
 const aiService = new AiService(
   aiStrategy,

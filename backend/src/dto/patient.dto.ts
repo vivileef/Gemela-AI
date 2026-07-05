@@ -71,6 +71,24 @@ export interface MedicalHistoryEntryDto {
   notes: string;
 }
 
+export const updateConsentSchema = z.object({
+  accepted: z.boolean(),
+});
+
+export type UpdateConsentInput = z.infer<typeof updateConsentSchema>;
+
+export const recordExportFormatSchema = z.enum(['json', 'pdf', 'xlsx']);
+export type RecordExportFormat = z.infer<typeof recordExportFormatSchema>;
+
+export const CURRENT_CONSENT_VERSION = '1.0';
+
+export interface CareTeamMemberDto {
+  id: string;
+  name: string;
+  email: string;
+  roleLabel: string;
+}
+
 export interface PatientDto {
   id: string;
   fullName: string;
@@ -92,6 +110,13 @@ export interface PatientDto {
   history: MedicalHistoryEntryDto[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PatientSelfProfileDto extends PatientDto {
+  careTeam: CareTeamMemberDto | null;
+  healthDataConsent: boolean;
+  healthDataConsentAt: string | null;
+  healthDataConsentVersion: string;
 }
 
 export interface TwinIndicatorDto {
