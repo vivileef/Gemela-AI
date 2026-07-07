@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle2, HeartPulse, Sparkles } from 'lucide-react';
 import { AuthLayout } from '@/layouts/AuthLayout';
@@ -66,6 +66,24 @@ function emptyForm(fullName: string): OnboardingFormState {
   };
 }
 
+function formFromProfile(profile: Awaited<ReturnType<typeof patientsService.getMyProfile>>): OnboardingFormState {
+  return {
+    fullName: profile.fullName,
+    age: profile.age > 0 ? String(profile.age) : '',
+    weightKg: profile.weightKg > 0 ? String(profile.weightKg) : '',
+    heightCm: profile.heightCm > 0 ? String(profile.heightCm) : '',
+    bloodPressure: profile.bloodPressure,
+    regularCycle: profile.menstrualCycle.regular,
+    lastPeriod: profile.menstrualCycle.lastPeriod,
+    cycleLength: String(profile.menstrualCycle.cycleLength),
+    pregnancies: String(profile.pregnancies),
+    medicalHistorySummary: profile.medicalHistorySummary,
+    medications: profile.medications.join(', '),
+    allergies: profile.allergies.join(', '),
+    observations: profile.observations,
+  };
+}
+
 export function OnboardingPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -74,6 +92,32 @@ export function OnboardingPage() {
   const [form, setForm] = useState<OnboardingFormState>(() => emptyForm(user?.name ?? ''));
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadExistingProfile() {
+      try {
+        const profile = await patientsService.getMyProfile();
+        if (!cancelled) {
+          setForm(formFromProfile(profile));
+        }
+      } catch {
+        // Si no hay ficha previa, se mantiene el formulario inicial.
+      } finally {
+        if (!cancelled) {
+          setIsLoadingProfile(false);
+        }
+      }
+    }
+
+    void loadExistingProfile();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   const stepId = STEP_IDS[stepIndex];
   const progress = ((stepIndex + 1) / STEP_IDS.length) * 100;
@@ -170,6 +214,10 @@ export function OnboardingPage() {
 
   return (
     <AuthLayout>
+      {isLoadingProfile ? (
+        <p className="text-sm text-[var(--text-muted)]">{t('loading')}</p>
+      ) : (
+        <>
       <div className="mb-6">
         <div className="mb-2 flex items-center justify-between text-xs text-[var(--text-muted)]">
           <span>
@@ -304,6 +352,8 @@ export function OnboardingPage() {
           )}
         </div>
       </Card>
+        </>
+      )}
     </AuthLayout>
   );
 }

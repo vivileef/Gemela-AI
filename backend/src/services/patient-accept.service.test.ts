@@ -45,7 +45,7 @@ function createPendingPatient() {
 describe('PatientService accept flow', () => {
   it('acepta una solicitud pendiente y transfiere la ficha al médico', async () => {
     const pendingPatient = createPendingPatient();
-    const transferred = { ...pendingPatient, ownerUserProfileId: 'doctor-1' };
+    const transferred = { ...pendingPatient, ownerUserProfileId: 'doctor-1', profileCompleted: true };
 
     const patientRepository = {
       findById: vi.fn().mockResolvedValue(pendingPatient),
@@ -78,5 +78,6 @@ describe('PatientService accept flow', () => {
 
     expect(patientRepository.transferOwnership).toHaveBeenCalledWith(pendingPatient.id, 'doctor-1');
     expect(accepted.careLinkStatus).toBe('active');
+    expect(accepted.profileCompleted).toBe(true);
   });
 });

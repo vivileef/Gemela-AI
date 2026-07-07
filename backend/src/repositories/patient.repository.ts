@@ -142,7 +142,10 @@ export class PatientRepository {
   async transferOwnership(patientId: string, newOwnerUserProfileId: string): Promise<PatientRecord> {
     const { data, error } = await this.supabase
       .from('patients')
-      .update({ owner_user_profile_id: newOwnerUserProfileId })
+      .update({
+        owner_user_profile_id: newOwnerUserProfileId,
+        profile_completed: true,
+      })
       .eq('id', patientId)
       .select(PATIENT_SELECT_FIELDS)
       .single();

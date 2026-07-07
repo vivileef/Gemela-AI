@@ -1,8 +1,10 @@
 name: CI
 
-# Rama inactiva: el CI activo corre en production.
 on:
-  workflow_dispatch:
+  push:
+    branches: [production]
+  pull_request:
+    branches: [production]
 
 jobs:
   build-and-test:

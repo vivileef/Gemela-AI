@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AuthLoadingScreen } from '@/components/AuthLoadingScreen';
+import { patientNeedsOnboarding } from '@/lib/patient-onboarding';
 import { isPatientsChangedStorageEvent, PATIENTS_CHANGED_EVENT, patientsService } from '@/services/patients.service';
 import { useAuthStore } from '@/stores/auth.store';
 
@@ -17,7 +18,7 @@ export function PatientOnboardingGuard() {
 
     try {
       const profile = await patientsService.getMyProfile();
-      setNeedsOnboarding(!profile.profileCompleted);
+      setNeedsOnboarding(patientNeedsOnboarding(profile));
     } catch {
       setNeedsOnboarding(true);
     }
