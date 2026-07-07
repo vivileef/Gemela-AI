@@ -5,6 +5,7 @@ interface CardProps {
   children: ReactNode;
   className?: string;
   padding?: 'sm' | 'md' | 'lg';
+  id?: string;
 }
 
 const paddingStyles = {
@@ -13,9 +14,10 @@ const paddingStyles = {
   lg: 'p-6',
 };
 
-export function Card({ children, className, padding = 'md' }: CardProps) {
+export function Card({ children, className, padding = 'md', id }: CardProps) {
   return (
     <div
+      id={id}
       className={cn(
         'rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm',
         paddingStyles[padding],

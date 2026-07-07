@@ -186,6 +186,7 @@ async function ensureDemoPatients(
         riskLevel: medicoPatient.riskLevel,
         status: medicoPatient.status,
         wellnessProfile: demoPatient.wellnessProfile,
+        profileCompleted: true,
       });
       continue;
     }

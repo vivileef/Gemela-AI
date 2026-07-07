@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -8,89 +8,90 @@ import {
   Moon,
   Settings,
   Sun,
+  Trash2,
   User,
 } from 'lucide-react';
 import { DropdownDivider, DropdownItem, DropdownLabel, DropdownMenu } from '@/components/ui/DropdownMenu';
+import {
+  dismissNotificationIds,
+  filterUndismissed,
+} from '@/lib/dismissed-notifications';
 import { t } from '@/lib/i18n';
 import { notificationsService } from '@/services/notifications.service';
+import type { AppNotification } from '@/services/notifications.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import type { AppLanguage } from '@/types';
 
 export function NotificationsMenu() {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<Awaited<ReturnType<typeof notificationsService.list>>>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [unreadItems, setUnreadItems] = useState<AppNotification[]>([]);
+  const [panelItems, setPanelItems] = useState<AppNotification[]>([]);
   const navigate = useNavigate();
   const language = useSettingsStore((state) => state.settings?.language ?? 'es');
   const notificationsEnabled = useSettingsStore((state) => state.settings?.notifications ?? true);
   const token = useAuthStore((state) => state.token);
 
-  useEffect(() => {
+  const loadNotifications = useCallback(async () => {
     if (!token || !notificationsEnabled) {
-      setItems([]);
+      setUnreadItems([]);
       return;
     }
 
-    let cancelled = false;
-
-    async function loadNotifications() {
-      try {
-        const nextItems = await notificationsService.list();
-        if (!cancelled) {
-          setItems(nextItems);
-        }
-      } catch {
-        if (!cancelled) {
-          setItems([]);
-        }
-      }
+    try {
+      const nextItems = await notificationsService.list();
+      setUnreadItems(filterUndismissed(nextItems));
+    } catch {
+      setUnreadItems([]);
     }
+  }, [token, notificationsEnabled]);
 
+  useEffect(() => {
     void loadNotifications();
     const interval = window.setInterval(() => {
       void loadNotifications();
     }, 30000);
 
     return () => {
-      cancelled = true;
       window.clearInterval(interval);
     };
-  }, [token, notificationsEnabled]);
+  }, [loadNotifications]);
 
-  useEffect(() => {
-    if (!open || !token || !notificationsEnabled) {
-      return;
-    }
+  function handleToggleNotifications() {
+    setOpen((wasOpen) => {
+      const next = !wasOpen;
 
-    async function loadNotifications() {
-      setIsLoading(true);
-      try {
-        const nextItems = await notificationsService.list();
-        setItems(nextItems);
-      } catch {
-        setItems([]);
-      } finally {
-        setIsLoading(false);
+      if (next) {
+        setPanelItems(unreadItems);
+        if (unreadItems.length > 0) {
+          dismissNotificationIds(unreadItems.map((item) => item.id));
+          setUnreadItems([]);
+        }
+      } else {
+        setPanelItems([]);
       }
-    }
 
-    void loadNotifications();
-  }, [open, token, notificationsEnabled]);
+      return next;
+    });
+  }
 
-  const unreadCount = items.length;
+  const unreadCount = unreadItems.length;
+  const displayItems = open ? panelItems : [];
 
   return (
     <DropdownMenu
       open={open}
-      onClose={() => setOpen(false)}
+      onClose={() => {
+        setOpen(false);
+        setPanelItems([]);
+      }}
       className="w-80"
       trigger={
         <button
           type="button"
-          onClick={() => setOpen((value) => !value)}
+          onClick={handleToggleNotifications}
           className="relative rounded-xl p-2 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
-          aria-label="Notificaciones"
+          aria-label={t('notifications', language)}
           aria-expanded={open}
         >
           <Bell className="h-5 w-5" />
@@ -106,13 +107,12 @@ export function NotificationsMenu() {
         <p className="text-sm font-semibold text-[var(--text)]">{t('notifications', language)}</p>
       </div>
       <div className="max-h-80 overflow-y-auto py-1">
-        {isLoading ? (
-          <p className="px-4 py-3 text-sm text-[var(--text-muted)]">{t('loading', language)}</p>
-        ) : items.length ? (
-          items.map((item) => (
+        {displayItems.length ? (
+          displayItems.map((item) => (
             <DropdownItem
               key={item.id}
               onClick={() => {
+                dismissNotificationIds([item.id]);
                 setOpen(false);
                 navigate(item.href);
               }}
@@ -138,17 +138,20 @@ export function ProfileMenu() {
   const logout = useAuthStore((state) => state.logout);
   const settings = useSettingsStore((state) => state.settings);
   const updateSettings = useSettingsStore((state) => state.updateSettings);
+  const setLanguageLocally = useSettingsStore((state) => state.setLanguageLocally);
   const language = settings?.language ?? 'es';
   const theme = settings?.theme ?? 'dark';
 
   if (!user) return null;
 
-  async function changeLanguage(nextLanguage: AppLanguage) {
-    await updateSettings({ language: nextLanguage });
+  function changeLanguage(nextLanguage: AppLanguage) {
+    setLanguageLocally(nextLanguage);
+    void updateSettings({ language: nextLanguage });
   }
 
-  async function toggleTheme() {
-    await updateSettings({ theme: theme === 'dark' ? 'light' : 'dark' });
+  function toggleTheme() {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    void updateSettings({ theme: nextTheme });
   }
 
   return (
@@ -185,7 +188,7 @@ export function ProfileMenu() {
           <button
             key={option}
             type="button"
-            onClick={() => void changeLanguage(option)}
+            onClick={() => changeLanguage(option)}
             className={`rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
               language === option
                 ? 'border-primary-500/50 bg-primary-500/15 text-primary-300'
@@ -199,7 +202,7 @@ export function ProfileMenu() {
 
       <DropdownDivider />
 
-      <DropdownItem icon={<Globe className="h-4 w-4" />} onClick={() => void toggleTheme()}>
+      <DropdownItem icon={<Globe className="h-4 w-4" />} onClick={() => toggleTheme()}>
         <span className="flex w-full items-center justify-between">
           {theme === 'dark' ? t('lightTheme', language) : t('darkTheme', language)}
           {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -227,6 +230,17 @@ export function ProfileMenu() {
       </DropdownItem>
 
       <DropdownDivider />
+
+      <DropdownItem
+        icon={<Trash2 className="h-4 w-4" />}
+        destructive
+        onClick={() => {
+          setOpen(false);
+          navigate('/settings#delete-account');
+        }}
+      >
+        {t('settings.deleteAccountAction', language)}
+      </DropdownItem>
 
       <DropdownItem
         icon={<LogOut className="h-4 w-4" />}

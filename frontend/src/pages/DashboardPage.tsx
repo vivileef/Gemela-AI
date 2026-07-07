@@ -17,6 +17,7 @@ import { PatientDashboardView } from '@/components/dashboard/PatientDashboardVie
 import { RecentActivityPanel } from '@/components/dashboard/RecentActivityPanel';
 import { ChartCardSkeleton, StatCardSkeleton } from '@/components/ui/Skeleton';
 import { StatCard } from '@/components/ui/StatCard';
+import { invalidateCache } from '@/lib/request-cache';
 import { dashboardService } from '@/services/dashboard.service';
 import { aiService } from '@/services/ai.service';
 import {
@@ -179,6 +180,7 @@ export function DashboardPage() {
 
   useEffect(() => {
     const refreshDashboardData = () => {
+      invalidateCache('dashboard:');
       void loadDashboardData(false);
     };
 
@@ -237,6 +239,7 @@ export function DashboardPage() {
   const patientEvolution = clinicalSummary?.patientEvolution ?? fallbackPatientEvolution;
   const riskSummary = clinicalSummary?.riskSummary ?? fallbackRiskSummary;
   const recentActivities = clinicalSummary?.recentActivity ?? fallbackRecentActivities;
+  const hasClinicalPatients = stats.patients.total > 0;
 
   if (!isClinicalUser) {
     return <PatientDashboardView />;
@@ -323,7 +326,7 @@ export function DashboardPage() {
                 icon={ShieldAlert}
                 countLabel={`${stats.risks.total}`}
               />
-              {patients.length ? (
+              {hasClinicalPatients ? (
                 <>
                   <DonutChart data={riskSummary} />
                   <DonutLegend data={riskSummary} />
@@ -344,7 +347,7 @@ export function DashboardPage() {
                 icon={Users}
                 countLabel={`${stats.patients.total}`}
               />
-              {patients.length ? (
+              {hasClinicalPatients ? (
                 <EvolutionChart data={patientEvolution} />
               ) : (
                 <DashboardEmptyState

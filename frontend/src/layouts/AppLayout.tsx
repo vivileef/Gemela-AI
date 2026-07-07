@@ -15,7 +15,7 @@ interface AppLayoutProps {
 }
 
 export function AppLayout({ title, children, actions }: AppLayoutProps) {
-  const { isOpen: sidebarOpen, openSidebar, closeSidebar } = useSidebar();
+  const { isOpen: sidebarOpen, toggleSidebar, closeSidebar } = useSidebar();
   const location = useLocation();
   const { t } = useI18n();
   const compactMode = useSettingsStore((state) => state.settings?.compactMode ?? false);
@@ -26,7 +26,7 @@ export function AppLayout({ title, children, actions }: AppLayoutProps) {
       <Sidebar isOpen={sidebarOpen} onClose={closeSidebar} />
 
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Header title={resolvedTitle} onMenuClick={openSidebar} actions={actions} />
+        <Header title={resolvedTitle} onMenuClick={toggleSidebar} isMenuOpen={sidebarOpen} actions={actions} />
         <main
           className={cn(
             'flex-1 overflow-y-auto',

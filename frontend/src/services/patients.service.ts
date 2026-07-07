@@ -62,6 +62,7 @@ function notifyPatientsChanged(): void {
   }
 
   invalidateCache('patients:');
+  invalidateCache('dashboard:');
 
   window.dispatchEvent(new Event(PATIENTS_CHANGED_EVENT));
 

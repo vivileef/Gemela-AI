@@ -6,10 +6,11 @@ import { useSettingsStore } from '@/stores/settings.store';
 interface HeaderProps {
   title: string;
   onMenuClick: () => void;
+  isMenuOpen?: boolean;
   actions?: React.ReactNode;
 }
 
-export function Header({ title, onMenuClick, actions }: HeaderProps) {
+export function Header({ title, onMenuClick, isMenuOpen = false, actions }: HeaderProps) {
   const notificationsEnabled = useSettingsStore((s) => s.settings?.notifications ?? true);
   const { t } = useI18n();
 
@@ -17,9 +18,11 @@ export function Header({ title, onMenuClick, actions }: HeaderProps) {
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface-elevated)]/95 px-4 backdrop-blur-xl sm:px-6">
       <div className="flex min-w-0 items-center gap-3">
         <button
+          type="button"
           onClick={onMenuClick}
-          className="rounded-xl border border-[var(--border)] p-2 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] lg:hidden"
-          aria-label={t('openMenu')}
+          className="rounded-xl border border-[var(--border)] p-2 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
+          aria-label={isMenuOpen ? t('closeMenu') : t('openMenu')}
+          aria-expanded={isMenuOpen}
         >
           <Menu className="h-5 w-5" />
         </button>

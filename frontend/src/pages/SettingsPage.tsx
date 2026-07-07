@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -20,7 +20,9 @@ export function SettingsPage() {
   const storedSettings = useSettingsStore((state) => state.settings);
   const updateSettings = useSettingsStore((state) => state.updateSettings);
   const loadSettings = useSettingsStore((state) => state.loadSettings);
+  const setLanguageLocally = useSettingsStore((state) => state.setLanguageLocally);
   const navigate = useNavigate();
+  const location = useLocation();
   const [settings, setSettings] = useState<UserSettings | null>(storedSettings);
   const [isSaving, setIsSaving] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
@@ -50,6 +52,12 @@ export function SettingsPage() {
       setSettings(storedSettings);
     }
   }, [storedSettings]);
+
+  useEffect(() => {
+    if (location.hash === '#delete-account') {
+      document.getElementById('delete-account')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [location.hash, settings]);
 
   async function save(patch?: Partial<UserSettings>) {
     if (!settings) {
@@ -141,6 +149,7 @@ export function SettingsPage() {
                 onChange={(event) => {
                   const value = event.target.value as AppLanguage;
                   setSettings({ ...settings, language: value });
+                  setLanguageLocally(value);
                   void save({ language: value });
                 }}
                 className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)]"
@@ -284,7 +293,7 @@ export function SettingsPage() {
           </div>
         </Card>
 
-        <Card padding="lg" className="border-red-500/30">
+        <Card id="delete-account" padding="lg" className="border-red-500/30">
           <CardHeader title={t('settings.deleteAccountTitle')} subtitle={t('settings.deleteAccountDesc')} />
           <label className="mt-4 flex items-start gap-3 text-sm text-[var(--text)]">
             <input

@@ -42,32 +42,11 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '', rememberMe: false },
   });
-
-  const demoAccounts = [
-    {
-      label: t('auth.loginAsDoctor'),
-      email: 'ana.torres@gemela.ai',
-      password: 'demo1234',
-      helper: 'Dra. Ana Torres',
-    },
-    {
-      label: t('auth.loginAsPatient'),
-      email: 'maria.garcia@gemela.ai',
-      password: 'paciente1234',
-      helper: 'María José García',
-    },
-  ];
-
-  const fillDemoAccount = (email: string, password: string) => {
-    setValue('email', email, { shouldValidate: true });
-    setValue('password', password, { shouldValidate: true });
-  };
 
   const onSubmit = async (data: LoginForm) => {
     clearError();
@@ -186,29 +165,6 @@ export function LoginPage() {
           {t('auth.patientRegister')}
         </Link>
       </p>
-
-      <div className="mt-8 space-y-3 rounded-2xl border border-primary-500/20 bg-primary-500/10 p-4 text-xs text-primary-700 dark:text-primary-200">
-        <p className="font-semibold">{t('auth.demoAccess')}</p>
-        <p>{t('auth.demoHint')}</p>
-        <div className="space-y-2">
-          {demoAccounts.map((account) => (
-            <button
-              key={account.email}
-              type="button"
-              onClick={() => fillDemoAccount(account.email, account.password)}
-              className="flex w-full items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--card-bg)] px-3 py-2 text-left text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)]"
-            >
-              <span>
-                <span className="block font-medium">{account.label}</span>
-                <span className="block text-[var(--text-muted)]">{account.helper}</span>
-              </span>
-              <span className="rounded-full bg-primary-500/15 px-2 py-1 font-medium text-primary-600 dark:text-primary-300">
-                {t('demo')}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
     </AuthLayout>
   );
 }

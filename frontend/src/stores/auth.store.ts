@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { invalidateCache } from '@/lib/request-cache';
 import { authService } from '@/services/auth.service';
 import type { AuthCredentials, AuthResponse, RegisterCredentials, User } from '@/types';
 
@@ -36,6 +37,8 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true, error: null });
         try {
           const response = await authService.login(credentials);
+          invalidateCache('patients:');
+          invalidateCache('dashboard:');
           set({
             user: response.user,
             token: response.token,
@@ -75,6 +78,8 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true });
         const token = get().token;
         await authService.logout(token).catch(() => undefined);
+        invalidateCache('patients:');
+        invalidateCache('dashboard:');
         set({ user: null, token: null, refreshToken: null, isLoading: false, error: null });
       },
 
