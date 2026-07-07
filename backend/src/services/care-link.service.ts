@@ -24,7 +24,7 @@ export async function ensureDoctorPatientConversation(
     return;
   }
 
-  const [doctorConversation, patientConversation, doctor, patient] = await Promise.all([
+  const [doctorConversationByPeer, patientConversation, doctor, patient] = await Promise.all([
     messagesRepository.findConversationByOwnerAndPeer(doctorUserProfileId, patientUserProfileId),
     messagesRepository.findConversationByOwnerAndPeer(patientUserProfileId, doctorUserProfileId),
     userRepository.findById(doctorUserProfileId),
@@ -33,6 +33,28 @@ export async function ensureDoctorPatientConversation(
 
   if (!doctor || !patient) {
     return;
+  }
+
+  let doctorConversation = doctorConversationByPeer;
+
+  if (!doctorConversation) {
+    const doctorConversationByName = await messagesRepository.findConversationByOwnerAndName(
+      doctorUserProfileId,
+      patient.fullName,
+    );
+
+    if (
+      doctorConversationByName &&
+      (!doctorConversationByName.peerUserProfileId ||
+        doctorConversationByName.peerUserProfileId === patientUserProfileId)
+    ) {
+      doctorConversation =
+        doctorConversationByName.peerUserProfileId === patientUserProfileId
+          ? doctorConversationByName
+          : await messagesRepository.updateConversationLink(doctorConversationByName.id, {
+              peerUserProfileId: patientUserProfileId,
+            });
+    }
   }
 
   if (doctorConversation && patientConversation) {

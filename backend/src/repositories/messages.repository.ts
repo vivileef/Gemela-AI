@@ -179,6 +179,76 @@ export class MessagesRepository {
     }
   }
 
+  async findConversationByOwnerAndName(
+    ownerUserProfileId: string,
+    name: string,
+  ): Promise<ConversationRecord | null> {
+    const normalizedName = name.trim().toLowerCase();
+
+    const { data, error } = await this.supabase
+      .from('conversations')
+      .select('*')
+      .eq('owner_user_profile_id', ownerUserProfileId);
+
+    if (error) {
+      throw new Error(`No fue posible buscar la conversación por nombre: ${error.message}`);
+    }
+
+    const match = (data ?? []).find(
+      (row) => (row as ConversationRow).name.trim().toLowerCase() === normalizedName,
+    );
+
+    return match ? this.mapConversationRow(match as ConversationRow) : null;
+  }
+
+  async updateConversationLink(
+    id: string,
+    input: { peerUserProfileId?: string | null; threadId?: string },
+  ): Promise<ConversationRecord> {
+    const payload: Record<string, string | null> = {
+      updated_at: new Date().toISOString(),
+    };
+
+    if (input.peerUserProfileId !== undefined) {
+      payload.peer_user_profile_id = input.peerUserProfileId;
+    }
+
+    if (input.threadId !== undefined) {
+      payload.thread_id = input.threadId;
+    }
+
+    const { data, error } = await this.supabase
+      .from('conversations')
+      .update(payload)
+      .eq('id', id)
+      .select('*')
+      .single();
+
+    if (error || !data) {
+      throw new Error(`No fue posible actualizar la conversación: ${error?.message ?? 'Error desconocido'}`);
+    }
+
+    return this.mapConversationRow(data as ConversationRow);
+  }
+
+  async moveMessagesBetweenThreads(
+    fromThreadId: string,
+    toThreadId: string,
+    toConversationId: string,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('chat_messages')
+      .update({
+        thread_id: toThreadId,
+        conversation_id: toConversationId,
+      })
+      .eq('thread_id', fromThreadId);
+
+    if (error) {
+      throw new Error(`No fue posible migrar los mensajes: ${error.message}`);
+    }
+  }
+
   async touchConversationsByThread(threadId: string): Promise<void> {
     await this.supabase
       .from('conversations')

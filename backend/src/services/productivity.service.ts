@@ -203,16 +203,80 @@ export class ProductivityService {
     }
   }
 
-  private async dedupeConversations(conversations: ConversationRecord[]): Promise<ConversationRecord[]> {
-    const groups = new Map<string, ConversationRecord[]>();
+  private normalizeConversationName(name: string): string {
+    return name.trim().toLowerCase().replace(/\s+/g, ' ');
+  }
 
-    for (const conversation of conversations) {
-      const key = conversation.peerUserProfileId
-        ? `peer:${conversation.peerUserProfileId}`
-        : `name:${conversation.name.trim().toLowerCase()}`;
-      const bucket = groups.get(key) ?? [];
-      bucket.push(conversation);
-      groups.set(key, bucket);
+  private async dedupeConversations(conversations: ConversationRecord[]): Promise<ConversationRecord[]> {
+    if (conversations.length <= 1) {
+      return conversations;
+    }
+
+    const parent = new Map<number, number>();
+
+    function find(index: number): number {
+      let root = index;
+
+      while (parent.get(root) !== root) {
+        root = parent.get(root)!;
+      }
+
+      let current = index;
+      while (parent.get(current) !== root) {
+        const next = parent.get(current)!;
+        parent.set(current, root);
+        current = next;
+      }
+
+      return root;
+    }
+
+    function union(left: number, right: number): void {
+      const leftRoot = find(left);
+      const rightRoot = find(right);
+
+      if (leftRoot !== rightRoot) {
+        parent.set(leftRoot, rightRoot);
+      }
+    }
+
+    for (let index = 0; index < conversations.length; index += 1) {
+      parent.set(index, index);
+    }
+
+    const byPeer = new Map<string, number>();
+    const byName = new Map<string, number>();
+
+    for (let index = 0; index < conversations.length; index += 1) {
+      const conversation = conversations[index];
+
+      if (conversation.peerUserProfileId) {
+        const existingPeer = byPeer.get(conversation.peerUserProfileId);
+
+        if (existingPeer !== undefined) {
+          union(index, existingPeer);
+        } else {
+          byPeer.set(conversation.peerUserProfileId, index);
+        }
+      }
+
+      const nameKey = this.normalizeConversationName(conversation.name);
+      const existingName = byName.get(nameKey);
+
+      if (existingName !== undefined) {
+        union(index, existingName);
+      } else {
+        byName.set(nameKey, index);
+      }
+    }
+
+    const groups = new Map<number, ConversationRecord[]>();
+
+    for (let index = 0; index < conversations.length; index += 1) {
+      const root = find(index);
+      const bucket = groups.get(root) ?? [];
+      bucket.push(conversations[index]);
+      groups.set(root, bucket);
     }
 
     const deduped: ConversationRecord[] = [];
@@ -240,6 +304,14 @@ export class ProductivityService {
       deduped.push(kept);
 
       for (const duplicate of sorted.slice(1)) {
+        if (duplicate.threadId !== kept.threadId) {
+          await this.messagesRepository.moveMessagesBetweenThreads(
+            duplicate.threadId,
+            kept.threadId,
+            kept.id,
+          );
+        }
+
         await this.messagesRepository.deleteConversation(duplicate.id);
       }
     }
