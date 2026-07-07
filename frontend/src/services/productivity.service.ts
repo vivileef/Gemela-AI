@@ -132,6 +132,26 @@ export class ProductivityService {
     }
   }
 
+  async updateEventStatus(eventId: string, status: EventStatus): Promise<CalendarEvent> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new ProductivityServiceError('Debes iniciar sesión para actualizar eventos.');
+    }
+
+    try {
+      const updated = await apiFetch<CalendarEventDto>(`/api/calendar/events/${eventId}/status`, {
+        method: 'PATCH',
+        token,
+        body: { status },
+      });
+
+      return mapCalendarEvent(updated);
+    } catch (error) {
+      mapServiceError(error, 'No fue posible actualizar el evento.', ProductivityServiceError);
+    }
+  }
+
   async listConversations(): Promise<Conversation[]> {
     const token = getAuthToken();
 

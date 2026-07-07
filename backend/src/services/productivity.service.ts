@@ -4,18 +4,18 @@ import type {
   ConversationDto,
   CreateCalendarEventInput,
   SendMessageInput,
+  UpdateCalendarEventStatusInput,
   UpdateSettingsInput,
   UserSettingsDto,
 } from '../dto/productivity.dto';
 import type { CalendarRepository } from '../repositories/calendar.repository';
-import type { MessagesRepository } from '../repositories/messages.repository';
+import type { ConversationRecord, MessagesRepository } from '../repositories/messages.repository';
 import type { PatientRepository } from '../repositories/patient.repository';
 import type { SettingsRepository } from '../repositories/settings.repository';
 import type { UserRepository } from '../repositories/user.repository';
 import { HttpError } from '../utils/http-error';
 import {
   ensureConversationsForPatientRecords,
-  ensureDoctorPatientConversation,
 } from './care-link.service';
 
 interface ProductivityContext {
@@ -57,7 +57,9 @@ export class ProductivityService {
       }
 
       const events = await this.calendarRepository.findManyForPatient(patient.id, patient.fullName);
-      return events.map((event) => this.mapCalendarEvent(event));
+      return events
+        .filter((event) => event.status !== 'realizada')
+        .map((event) => this.mapCalendarEvent(event));
     }
 
     const events = await this.calendarRepository.findManyByOwner(context.userProfileId);
@@ -76,10 +78,33 @@ export class ProductivityService {
     return this.mapCalendarEvent(event);
   }
 
+  async updateCalendarEventStatus(
+    context: ProductivityContext,
+    eventId: string,
+    input: UpdateCalendarEventStatusInput,
+  ): Promise<CalendarEventDto> {
+    if (!context.roles.includes('admin') && !context.roles.includes('medico')) {
+      throw new HttpError(403, 'No tienes permisos para actualizar eventos.');
+    }
+
+    const event = await this.calendarRepository.updateStatus(
+      eventId,
+      context.userProfileId,
+      input.status,
+    );
+
+    if (!event) {
+      throw new HttpError(404, 'Evento no encontrado.');
+    }
+
+    return this.mapCalendarEvent(event);
+  }
+
   async listConversations(context: ProductivityContext): Promise<ConversationDto[]> {
     await this.ensureConversationsForContext(context);
     const conversations = await this.messagesRepository.findConversationsByOwner(context.userProfileId);
-    return conversations.map((conversation) => this.mapConversation(conversation));
+    const deduped = await this.dedupeConversations(conversations);
+    return deduped.map((conversation) => this.mapConversation(conversation));
   }
 
   async listMessages(context: ProductivityContext, conversationId: string): Promise<ChatMessageDto[]> {
@@ -176,6 +201,50 @@ export class ProductivityService {
 
       await ensureConversationsForPatientRecords(this.messagesRepository, this.userRepository, patients);
     }
+  }
+
+  private async dedupeConversations(conversations: ConversationRecord[]): Promise<ConversationRecord[]> {
+    const groups = new Map<string, ConversationRecord[]>();
+
+    for (const conversation of conversations) {
+      const key = conversation.peerUserProfileId
+        ? `peer:${conversation.peerUserProfileId}`
+        : `name:${conversation.name.trim().toLowerCase()}`;
+      const bucket = groups.get(key) ?? [];
+      bucket.push(conversation);
+      groups.set(key, bucket);
+    }
+
+    const deduped: ConversationRecord[] = [];
+
+    for (const group of groups.values()) {
+      if (group.length === 1) {
+        deduped.push(group[0]);
+        continue;
+      }
+
+      const sorted = [...group].sort((left, right) => {
+        if (left.peerUserProfileId && !right.peerUserProfileId) {
+          return -1;
+        }
+
+        if (!left.peerUserProfileId && right.peerUserProfileId) {
+          return 1;
+        }
+
+        return right.updatedAt.getTime() - left.updatedAt.getTime();
+      });
+
+      const kept = { ...sorted[0] };
+      kept.unreadCount = group.reduce((sum, item) => sum + item.unreadCount, 0);
+      deduped.push(kept);
+
+      for (const duplicate of sorted.slice(1)) {
+        await this.messagesRepository.deleteConversation(duplicate.id);
+      }
+    }
+
+    return deduped.sort((left, right) => right.updatedAt.getTime() - left.updatedAt.getTime());
   }
 
   private mapCalendarEvent(event: {

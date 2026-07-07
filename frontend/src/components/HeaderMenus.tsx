@@ -57,39 +57,33 @@ export function NotificationsMenu() {
     };
   }, [loadNotifications]);
 
-  function handleToggleNotifications() {
-    setOpen((wasOpen) => {
-      const next = !wasOpen;
+  useEffect(() => {
+    if (open) {
+      setPanelItems(unreadItems);
+    } else {
+      setPanelItems([]);
+    }
+  }, [open, unreadItems]);
 
-      if (next) {
-        setPanelItems(unreadItems);
-        if (unreadItems.length > 0) {
-          dismissNotificationIds(unreadItems.map((item) => item.id));
-          setUnreadItems([]);
-        }
-      } else {
-        setPanelItems([]);
-      }
-
-      return next;
-    });
+  function handleNotificationClick(item: AppNotification) {
+    dismissNotificationIds([item.id]);
+    setUnreadItems((current) => current.filter((entry) => entry.id !== item.id));
+    setPanelItems((current) => current.filter((entry) => entry.id !== item.id));
+    setOpen(false);
+    navigate(item.href);
   }
 
   const unreadCount = unreadItems.length;
-  const displayItems = open ? panelItems : [];
 
   return (
     <DropdownMenu
       open={open}
-      onClose={() => {
-        setOpen(false);
-        setPanelItems([]);
-      }}
+      onClose={() => setOpen(false)}
       className="w-80"
       trigger={
         <button
           type="button"
-          onClick={handleToggleNotifications}
+          onClick={() => setOpen((value) => !value)}
           className="relative rounded-xl p-2 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
           aria-label={t('notifications', language)}
           aria-expanded={open}
@@ -107,16 +101,9 @@ export function NotificationsMenu() {
         <p className="text-sm font-semibold text-[var(--text)]">{t('notifications', language)}</p>
       </div>
       <div className="max-h-80 overflow-y-auto py-1">
-        {displayItems.length ? (
-          displayItems.map((item) => (
-            <DropdownItem
-              key={item.id}
-              onClick={() => {
-                dismissNotificationIds([item.id]);
-                setOpen(false);
-                navigate(item.href);
-              }}
-            >
+        {panelItems.length ? (
+          panelItems.map((item) => (
+            <DropdownItem key={item.id} onClick={() => handleNotificationClick(item)}>
               <span>
                 <span className="block font-medium">{item.title}</span>
                 <span className="mt-0.5 block text-xs text-[var(--text-muted)]">{item.body}</span>

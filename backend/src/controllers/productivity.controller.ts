@@ -31,6 +31,15 @@ export class CalendarController {
       data: event,
     });
   });
+
+  updateEventStatus = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const eventId = Array.isArray(req.params.eventId) ? req.params.eventId[0] : req.params.eventId;
+    const event = await this.productivityService.updateCalendarEventStatus(getContext(req), eventId, req.body);
+    res.status(200).json({
+      message: 'Estado del evento actualizado correctamente.',
+      data: event,
+    });
+  });
 }
 
 export class MessagesController {

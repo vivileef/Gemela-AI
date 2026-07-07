@@ -66,6 +66,18 @@ function sortEvents(events: CalendarEvent[]): CalendarEvent[] {
   return [...events].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 }
 
+function filterEventsForRole(events: CalendarEvent[], isPatient: boolean): CalendarEvent[] {
+  if (!isPatient) {
+    return events;
+  }
+
+  return events.filter((event) => event.status !== 'realizada');
+}
+
+function isManagedCalendarEvent(eventId: string): boolean {
+  return !eventId.startsWith('patient-event-') && !eventId.startsWith('history-event-');
+}
+
 function eventsEqual(a: CalendarEvent[], b: CalendarEvent[]): boolean {
   if (a.length !== b.length) return false;
   return a.every((item, index) => {
@@ -90,6 +102,7 @@ export function CalendarPage() {
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -136,7 +149,10 @@ export function CalendarPage() {
           patientsService.getMyProfile(),
           productivityService.listEvents(),
         ]);
-        const nextEvents = sortEvents([...buildPatientEvents([profile], labels), ...manualEvents]);
+        const nextEvents = filterEventsForRole(
+          sortEvents([...buildPatientEvents([profile], labels), ...manualEvents]),
+          true,
+        );
         setPatients((current) => (current[0]?.id === profile.id ? current : [profile]));
         setEvents((current) => (eventsEqual(current, nextEvents) ? current : nextEvents));
         setSelectedEvent((current) => {
@@ -183,6 +199,24 @@ export function CalendarPage() {
   }, [isPatient]);
 
   const upcoming = useMemo(() => sortEvents(events), [events]);
+
+  async function handleStatusChange(nextStatus: EventStatus) {
+    if (!selectedEvent || !isManagedCalendarEvent(selectedEvent.id)) {
+      return;
+    }
+
+    setIsUpdatingStatus(true);
+    setError(null);
+
+    try {
+      await productivityService.updateEventStatus(selectedEvent.id, nextStatus);
+      await loadEvents(selectedEvent.id, false);
+    } catch (updateError) {
+      setError(updateError instanceof Error ? updateError.message : t('calendar.saveError'));
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -290,6 +324,25 @@ export function CalendarPage() {
                 {selectedEvent.notes && (
                   <div className="col-span-2 rounded-xl border border-[var(--border)] p-3 text-[var(--text-muted)]">
                     {selectedEvent.notes}
+                  </div>
+                )}
+                {!isPatient && isManagedCalendarEvent(selectedEvent.id) && (
+                  <div className="col-span-2">
+                    <label className="flex flex-col gap-1.5">
+                      <span className="text-sm font-medium text-[var(--text-muted)]">{t('calendar.status')}</span>
+                      <select
+                        value={selectedEvent.status}
+                        disabled={isUpdatingStatus}
+                        onChange={(event) => void handleStatusChange(event.target.value as EventStatus)}
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--text)] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 disabled:opacity-60"
+                      >
+                        {eventStatusOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {t(option.label)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   </div>
                 )}
               </div>

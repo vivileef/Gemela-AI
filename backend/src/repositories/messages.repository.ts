@@ -171,6 +171,14 @@ export class MessagesRepository {
     await this.supabase.from('conversations').update({ unread_count: 0 }).eq('id', conversationId);
   }
 
+  async deleteConversation(id: string): Promise<void> {
+    const { error } = await this.supabase.from('conversations').delete().eq('id', id);
+
+    if (error) {
+      throw new Error(`No fue posible eliminar la conversación: ${error.message}`);
+    }
+  }
+
   async touchConversationsByThread(threadId: string): Promise<void> {
     await this.supabase
       .from('conversations')

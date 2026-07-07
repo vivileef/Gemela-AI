@@ -10,6 +10,7 @@ import { validateBody } from '../middleware/validate.middleware';
 import {
   createCalendarEventSchema,
   sendMessageSchema,
+  updateCalendarEventStatusSchema,
   updateSettingsSchema,
 } from '../dto/productivity.dto';
 import { productivityService } from '../container';
@@ -29,6 +30,12 @@ calendarRouter.post(
   authorizeRoles('admin', 'medico'),
   validateBody(createCalendarEventSchema),
   calendarController.createEvent,
+);
+calendarRouter.patch(
+  '/events/:eventId/status',
+  authorizeRoles('admin', 'medico'),
+  validateBody(updateCalendarEventStatusSchema),
+  calendarController.updateEventStatus,
 );
 
 messagesRouter.use(createRateLimiter(), authenticateRequest, authorizeRoles('admin', 'medico', 'paciente'));

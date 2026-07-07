@@ -17,6 +17,10 @@ export const createCalendarEventSchema = z.object({
   notes: z.string().default(''),
 });
 
+export const updateCalendarEventStatusSchema = z.object({
+  status: eventStatusSchema,
+});
+
 export const sendMessageSchema = z.object({
   content: z.string().trim().min(1).max(2000),
 });
@@ -34,6 +38,7 @@ export const updateSettingsSchema = z.object({
 });
 
 export type CreateCalendarEventInput = z.infer<typeof createCalendarEventSchema>;
+export type UpdateCalendarEventStatusInput = z.infer<typeof updateCalendarEventStatusSchema>;
 export type SendMessageInput = z.infer<typeof sendMessageSchema>;
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
 

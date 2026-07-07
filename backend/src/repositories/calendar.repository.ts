@@ -88,6 +88,26 @@ export class CalendarRepository {
     return this.mapRow(data as CalendarEventRow);
   }
 
+  async updateStatus(
+    id: string,
+    ownerUserProfileId: string,
+    status: string,
+  ): Promise<CalendarEventRecord | null> {
+    const { data, error } = await this.supabase
+      .from('calendar_events')
+      .update({ status })
+      .eq('id', id)
+      .eq('owner_user_profile_id', ownerUserProfileId)
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`No fue posible actualizar el evento: ${error.message}`);
+    }
+
+    return data ? this.mapRow(data as CalendarEventRow) : null;
+  }
+
   private mapRow(row: CalendarEventRow): CalendarEventRecord {
     return {
       id: row.id,
