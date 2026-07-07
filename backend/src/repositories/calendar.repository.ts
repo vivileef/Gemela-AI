@@ -95,7 +95,7 @@ export class CalendarRepository {
   ): Promise<CalendarEventRecord | null> {
     const { data, error } = await this.supabase
       .from('calendar_events')
-      .update({ status })
+      .update({ status, updated_at: new Date().toISOString() })
       .eq('id', id)
       .eq('owner_user_profile_id', ownerUserProfileId)
       .select('*')
@@ -106,6 +106,52 @@ export class CalendarRepository {
     }
 
     return data ? this.mapRow(data as CalendarEventRow) : null;
+  }
+
+  async update(
+    id: string,
+    ownerUserProfileId: string,
+    input: CreateCalendarEventInput,
+  ): Promise<CalendarEventRecord | null> {
+    const { data, error } = await this.supabase
+      .from('calendar_events')
+      .update({
+        patient_id: input.patientId ?? null,
+        patient_name: input.patientName,
+        title: input.title,
+        event_date: input.date,
+        event_time: input.time,
+        location: input.location,
+        status: input.status,
+        notes: input.notes,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .eq('owner_user_profile_id', ownerUserProfileId)
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`No fue posible actualizar el evento: ${error.message}`);
+    }
+
+    return data ? this.mapRow(data as CalendarEventRow) : null;
+  }
+
+  async delete(id: string, ownerUserProfileId: string): Promise<boolean> {
+    const { data, error } = await this.supabase
+      .from('calendar_events')
+      .delete()
+      .eq('id', id)
+      .eq('owner_user_profile_id', ownerUserProfileId)
+      .select('id')
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`No fue posible eliminar el evento: ${error.message}`);
+    }
+
+    return Boolean(data);
   }
 
   private mapRow(row: CalendarEventRow): CalendarEventRecord {

@@ -5,6 +5,7 @@ import type {
   CreateCalendarEventInput,
   SendMessageInput,
   UpdateCalendarEventStatusInput,
+  UpdateCalendarEventInput,
   UpdateSettingsInput,
   UserSettingsDto,
 } from '../dto/productivity.dto';
@@ -100,6 +101,36 @@ export class ProductivityService {
     return this.mapCalendarEvent(event);
   }
 
+  async updateCalendarEvent(
+    context: ProductivityContext,
+    eventId: string,
+    input: UpdateCalendarEventInput,
+  ): Promise<CalendarEventDto> {
+    if (!context.roles.includes('admin') && !context.roles.includes('medico')) {
+      throw new HttpError(403, 'No tienes permisos para actualizar eventos.');
+    }
+
+    const event = await this.calendarRepository.update(eventId, context.userProfileId, input);
+
+    if (!event) {
+      throw new HttpError(404, 'Evento no encontrado.');
+    }
+
+    return this.mapCalendarEvent(event);
+  }
+
+  async deleteCalendarEvent(context: ProductivityContext, eventId: string): Promise<void> {
+    if (!context.roles.includes('admin') && !context.roles.includes('medico')) {
+      throw new HttpError(403, 'No tienes permisos para eliminar eventos.');
+    }
+
+    const deleted = await this.calendarRepository.delete(eventId, context.userProfileId);
+
+    if (!deleted) {
+      throw new HttpError(404, 'Evento no encontrado.');
+    }
+  }
+
   async listConversations(context: ProductivityContext): Promise<ConversationDto[]> {
     await this.ensureConversationsForContext(context);
     const conversations = await this.messagesRepository.findConversationsByOwner(context.userProfileId);
@@ -120,7 +151,15 @@ export class ProductivityService {
     await this.messagesRepository.resetUnread(conversationId);
 
     const messages = await this.messagesRepository.findMessagesByThread(conversation.threadId);
-    return messages.map((message) => this.mapMessage(message, conversationId));
+    const uniqueMessages = new Map<string, (typeof messages)[number]>();
+
+    for (const message of messages) {
+      uniqueMessages.set(message.id, message);
+    }
+
+    return [...uniqueMessages.values()]
+      .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime())
+      .map((message) => this.mapMessage(message, conversationId));
   }
 
   async sendMessage(
@@ -209,6 +248,28 @@ export class ProductivityService {
 
   private async dedupeConversations(conversations: ConversationRecord[]): Promise<ConversationRecord[]> {
     if (conversations.length <= 1) {
+      return conversations;
+    }
+
+    const nameCounts = new Map<string, number>();
+    const peerCounts = new Map<string, number>();
+
+    for (const conversation of conversations) {
+      const nameKey = this.normalizeConversationName(conversation.name);
+      nameCounts.set(nameKey, (nameCounts.get(nameKey) ?? 0) + 1);
+
+      if (conversation.peerUserProfileId) {
+        peerCounts.set(
+          conversation.peerUserProfileId,
+          (peerCounts.get(conversation.peerUserProfileId) ?? 0) + 1,
+        );
+      }
+    }
+
+    const hasDuplicateNames = [...nameCounts.values()].some((count) => count > 1);
+    const hasDuplicatePeers = [...peerCounts.values()].some((count) => count > 1);
+
+    if (!hasDuplicateNames && !hasDuplicatePeers) {
       return conversations;
     }
 

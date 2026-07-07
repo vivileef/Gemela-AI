@@ -152,6 +152,55 @@ export class ProductivityService {
     }
   }
 
+  async updateEvent(
+    eventId: string,
+    event: Omit<CalendarEvent, 'id'> & { patientId?: string },
+  ): Promise<CalendarEvent> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new ProductivityServiceError('Debes iniciar sesión para actualizar eventos.');
+    }
+
+    try {
+      const updated = await apiFetch<CalendarEventDto>(`/api/calendar/events/${eventId}`, {
+        method: 'PUT',
+        token,
+        body: {
+          patientId: event.patientId,
+          patientName: event.patientName,
+          title: event.title,
+          date: event.date,
+          time: event.time,
+          location: event.location,
+          status: event.status,
+          notes: event.notes,
+        },
+      });
+
+      return mapCalendarEvent(updated);
+    } catch (error) {
+      mapServiceError(error, 'No fue posible actualizar el evento.', ProductivityServiceError);
+    }
+  }
+
+  async deleteEvent(eventId: string): Promise<void> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new ProductivityServiceError('Debes iniciar sesión para eliminar eventos.');
+    }
+
+    try {
+      await apiFetch(`/api/calendar/events/${eventId}`, {
+        method: 'DELETE',
+        token,
+      });
+    } catch (error) {
+      mapServiceError(error, 'No fue posible eliminar el evento.', ProductivityServiceError);
+    }
+  }
+
   async listConversations(): Promise<Conversation[]> {
     const token = getAuthToken();
 

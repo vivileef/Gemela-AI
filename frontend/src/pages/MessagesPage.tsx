@@ -18,6 +18,39 @@ function conversationsEqual(a: Conversation[], b: Conversation[]): boolean {
   });
 }
 
+function sortMessages(messages: ChatMessage[]): ChatMessage[] {
+  return [...messages].sort(
+    (left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime(),
+  );
+}
+
+function mergeMessages(serverMessages: ChatMessage[], localMessages: ChatMessage[]): ChatMessage[] {
+  const byId = new Map<string, ChatMessage>();
+
+  for (const message of serverMessages) {
+    byId.set(message.id, message);
+  }
+
+  for (const message of localMessages) {
+    if (!message.id.startsWith('temp-')) {
+      continue;
+    }
+
+    const alreadyPersisted = serverMessages.some(
+      (serverMessage) =>
+        serverMessage.content === message.content &&
+        serverMessage.sender === message.sender &&
+        Math.abs(new Date(serverMessage.createdAt).getTime() - new Date(message.createdAt).getTime()) < 15000,
+    );
+
+    if (!alreadyPersisted) {
+      byId.set(message.id, message);
+    }
+  }
+
+  return sortMessages([...byId.values()]);
+}
+
 function messagesEqual(a: ChatMessage[], b: ChatMessage[]): boolean {
   if (a.length !== b.length) return false;
   return a.every((item, index) => item.id === b[index].id && item.content === b[index].content);
@@ -35,8 +68,14 @@ export function MessagesPage() {
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lastSentRef = useRef<{ content: string; at: number } | null>(null);
+  const activeConversationIdRef = useRef('');
+  const messagesRequestRef = useRef(0);
 
   usePageHeader({ title: t('page.messages') });
+
+  useEffect(() => {
+    activeConversationIdRef.current = selectedConversationId;
+  }, [selectedConversationId]);
 
   const loadConversations = useCallback(async (silent = false) => {
     if (!silent) setIsLoadingConversations(true);
@@ -63,22 +102,43 @@ export function MessagesPage() {
       return;
     }
 
+    const requestId = messagesRequestRef.current + 1;
+    messagesRequestRef.current = requestId;
+
     if (!silent) setIsLoadingMessages(true);
 
     try {
       const nextMessages = await productivityService.listMessages(conversationId);
-      setMessages((current) => (messagesEqual(current, nextMessages) ? current : nextMessages));
+
+      if (
+        messagesRequestRef.current !== requestId ||
+        activeConversationIdRef.current !== conversationId
+      ) {
+        return;
+      }
+
+      setMessages((current) => {
+        const merged = mergeMessages(nextMessages, current);
+        return messagesEqual(current, merged) ? current : merged;
+      });
+
       if (!silent) {
         setConversations((current) =>
           current.map((c) => (c.id === conversationId ? { ...c, unread: 0 } : c)),
         );
       }
     } catch (loadError) {
-      if (!silent) {
+      if (
+        messagesRequestRef.current === requestId &&
+        activeConversationIdRef.current === conversationId &&
+        !silent
+      ) {
         setError(loadError instanceof Error ? loadError.message : t('messages.loadMessagesError'));
       }
     } finally {
-      if (!silent) setIsLoadingMessages(false);
+      if (messagesRequestRef.current === requestId && activeConversationIdRef.current === conversationId) {
+        if (!silent) setIsLoadingMessages(false);
+      }
     }
   }, [t]);
 
@@ -87,8 +147,12 @@ export function MessagesPage() {
   }, [loadConversations]);
 
   useEffect(() => {
-    if (!selectedConversationId) return;
+    if (!selectedConversationId) {
+      setMessages([]);
+      return;
+    }
 
+    setMessages([]);
     void loadMessages(selectedConversationId);
 
     const interval = window.setInterval(() => {
@@ -110,6 +174,7 @@ export function MessagesPage() {
     if (!selectedConversation || !draft.trim() || isSending) return;
 
     const content = draft.trim();
+    const conversationId = selectedConversation.id;
     const now = Date.now();
     const lastSent = lastSentRef.current;
 
@@ -123,27 +188,45 @@ export function MessagesPage() {
       content,
       sender: outgoingRole,
       createdAt: new Date().toISOString(),
-      conversationId: selectedConversation.id,
+      conversationId,
     };
 
     setIsSending(true);
     setError(null);
-    setMessages((current) => [...current, optimisticMessage]);
+    setMessages((current) => sortMessages([...current, optimisticMessage]));
     setDraft('');
 
     try {
-      const message = await productivityService.sendMessage(selectedConversation.id, content);
+      const message = await productivityService.sendMessage(conversationId, content);
+
+      if (activeConversationIdRef.current !== conversationId) {
+        return;
+      }
+
       lastSentRef.current = { content, at: Date.now() };
       setMessages((current) =>
-        current.map((item) => (item.id === optimisticId ? message : item)),
+        sortMessages(current.map((item) => (item.id === optimisticId ? message : item))),
       );
     } catch (sendError) {
-      setMessages((current) => current.filter((item) => item.id !== optimisticId));
-      setDraft(content);
-      setError(sendError instanceof Error ? sendError.message : t('messages.sendError'));
+      if (activeConversationIdRef.current === conversationId) {
+        setMessages((current) => current.filter((item) => item.id !== optimisticId));
+        setDraft(content);
+        setError(sendError instanceof Error ? sendError.message : t('messages.sendError'));
+      }
     } finally {
       setIsSending(false);
     }
+  }
+
+  function handleSelectConversation(conversationId: string) {
+    if (conversationId === selectedConversationId) {
+      return;
+    }
+
+    activeConversationIdRef.current = conversationId;
+    messagesRequestRef.current += 1;
+    setMessages([]);
+    setSelectedConversationId(conversationId);
   }
 
   return (
@@ -161,7 +244,7 @@ export function MessagesPage() {
                 <button
                   key={conversation.id}
                   type="button"
-                  onClick={() => setSelectedConversationId(conversation.id)}
+                  onClick={() => handleSelectConversation(conversation.id)}
                   className={`w-full rounded-xl border px-3 py-2.5 text-left ${
                     selectedConversationId === conversation.id
                       ? 'border-primary-500/50 bg-primary-500/10'

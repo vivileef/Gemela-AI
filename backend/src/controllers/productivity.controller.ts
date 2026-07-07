@@ -40,6 +40,23 @@ export class CalendarController {
       data: event,
     });
   });
+
+  updateEvent = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const eventId = Array.isArray(req.params.eventId) ? req.params.eventId[0] : req.params.eventId;
+    const event = await this.productivityService.updateCalendarEvent(getContext(req), eventId, req.body);
+    res.status(200).json({
+      message: 'Evento actualizado correctamente.',
+      data: event,
+    });
+  });
+
+  deleteEvent = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const eventId = Array.isArray(req.params.eventId) ? req.params.eventId[0] : req.params.eventId;
+    await this.productivityService.deleteCalendarEvent(getContext(req), eventId);
+    res.status(200).json({
+      message: 'Evento eliminado correctamente.',
+    });
+  });
 }
 
 export class MessagesController {

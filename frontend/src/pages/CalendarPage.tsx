@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar as CalendarIcon, MapPin, Plus } from 'lucide-react';
+import { Calendar as CalendarIcon, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -103,7 +103,9 @@ export function CalendarPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
     title: '',
@@ -218,15 +220,76 @@ export function CalendarPage() {
     }
   }
 
+  function openCreateForm() {
+    setEditingEventId(null);
+    setForm({
+      title: '',
+      patientName: patients[0]?.fullName ?? '',
+      date: new Date().toISOString().slice(0, 10),
+      time: '09:00',
+      location: 'Consultorio 2',
+      status: 'programada',
+      notes: '',
+    });
+    setShowForm(true);
+  }
+
+  function openEditForm(event: CalendarEvent) {
+    setEditingEventId(event.id);
+    setForm({
+      title: event.title,
+      patientName: event.patientName,
+      date: event.date,
+      time: event.time,
+      location: event.location,
+      status: event.status,
+      notes: event.notes,
+    });
+    setShowForm(true);
+  }
+
+  async function handleDeleteEvent() {
+    if (!selectedEvent || !isManagedCalendarEvent(selectedEvent.id)) {
+      return;
+    }
+
+    if (!window.confirm(t('calendar.confirmDelete'))) {
+      return;
+    }
+
+    setIsDeleting(true);
+    setError(null);
+
+    try {
+      await productivityService.deleteEvent(selectedEvent.id);
+      setSelectedEvent(null);
+      await loadEvents(undefined, false);
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : t('calendar.deleteError'));
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form.patientName) return;
     setIsSaving(true);
     try {
       const patient = patients.find((p) => p.fullName === form.patientName);
-      const created = await productivityService.createEvent({ ...form, patientId: patient?.id });
-      setShowForm(false);
-      await loadEvents(created.id, false);
+      if (editingEventId) {
+        const updated = await productivityService.updateEvent(editingEventId, {
+          ...form,
+          patientId: patient?.id,
+        });
+        setShowForm(false);
+        setEditingEventId(null);
+        await loadEvents(updated.id, false);
+      } else {
+        const created = await productivityService.createEvent({ ...form, patientId: patient?.id });
+        setShowForm(false);
+        await loadEvents(created.id, false);
+      }
       setForm({
         title: '',
         patientName: patients[0]?.fullName ?? '',
@@ -252,7 +315,7 @@ export function CalendarPage() {
   usePageHeader({
     title: isPatient ? t('calendar.myAppointments') : t('page.calendar'),
     actions: !isPatient ? (
-      <Button size="sm" onClick={() => setShowForm(true)} disabled={!patients.length}>
+      <Button size="sm" onClick={openCreateForm} disabled={!patients.length}>
         <Plus className="h-4 w-4" />
         {t('calendar.newEvent')}
       </Button>
@@ -327,23 +390,46 @@ export function CalendarPage() {
                   </div>
                 )}
                 {!isPatient && isManagedCalendarEvent(selectedEvent.id) && (
-                  <div className="col-span-2">
-                    <label className="flex flex-col gap-1.5">
-                      <span className="text-sm font-medium text-[var(--text-muted)]">{t('calendar.status')}</span>
-                      <select
-                        value={selectedEvent.status}
-                        disabled={isUpdatingStatus}
-                        onChange={(event) => void handleStatusChange(event.target.value as EventStatus)}
-                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--text)] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 disabled:opacity-60"
+                  <>
+                    <div className="col-span-2">
+                      <label className="flex flex-col gap-1.5">
+                        <span className="text-sm font-medium text-[var(--text-muted)]">{t('calendar.status')}</span>
+                        <select
+                          value={selectedEvent.status}
+                          disabled={isUpdatingStatus}
+                          onChange={(event) => void handleStatusChange(event.target.value as EventStatus)}
+                          className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--text)] focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 disabled:opacity-60"
+                        >
+                          {eventStatusOptions.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {t(option.label)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <div className="col-span-2 flex flex-wrap gap-2 pt-1">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => openEditForm(selectedEvent)}
+                        disabled={isDeleting}
                       >
-                        {eventStatusOptions.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {t(option.label)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
+                        <Pencil className="h-4 w-4" />
+                        {t('calendar.editEvent')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void handleDeleteEvent()}
+                        isLoading={isDeleting}
+                        className="text-red-400 hover:text-red-300"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        {t('calendar.deleteEvent')}
+                      </Button>
+                    </div>
+                  </>
                 )}
               </div>
             </>
@@ -357,7 +443,15 @@ export function CalendarPage() {
       </div>
 
       {!isPatient && (
-        <Modal open={showForm} title={t('calendar.newEvent')} onClose={() => setShowForm(false)} className="max-w-xl">
+        <Modal
+          open={showForm}
+          title={editingEventId ? t('calendar.editEvent') : t('calendar.newEvent')}
+          onClose={() => {
+            setShowForm(false);
+            setEditingEventId(null);
+          }}
+          className="max-w-xl"
+        >
           <form id="event-form" className="space-y-4" onSubmit={handleSubmit}>
             <Input
               label={t('calendar.eventTitle')}
@@ -415,9 +509,17 @@ export function CalendarPage() {
             </label>
           </form>
           <div className="mt-4 flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setShowForm(false)}>{t('cancel')}</Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setShowForm(false);
+                setEditingEventId(null);
+              }}
+            >
+              {t('cancel')}
+            </Button>
             <Button type="submit" form="event-form" isLoading={isSaving} disabled={!patients.length}>
-              {t('calendar.saveEvent')}
+              {editingEventId ? t('calendar.updateEvent') : t('calendar.saveEvent')}
             </Button>
           </div>
         </Modal>
