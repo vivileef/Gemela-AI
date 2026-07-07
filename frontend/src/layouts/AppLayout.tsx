@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Sidebar } from '@/components/Sidebar';
 import { Header } from '@/components/Header';
 import { useI18n } from '@/hooks/useI18n';
+import { useSidebar } from '@/hooks/useSidebar';
 import { PAGE_TITLE_KEYS } from '@/lib/i18n';
 import { useSettingsStore } from '@/stores/settings.store';
 import { cn } from '@/lib/utils';
@@ -14,7 +15,7 @@ interface AppLayoutProps {
 }
 
 export function AppLayout({ title, children, actions }: AppLayoutProps) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { isOpen: sidebarOpen, openSidebar, closeSidebar } = useSidebar();
   const location = useLocation();
   const { t } = useI18n();
   const compactMode = useSettingsStore((state) => state.settings?.compactMode ?? false);
@@ -22,10 +23,10 @@ export function AppLayout({ title, children, actions }: AppLayoutProps) {
 
   return (
     <div className="relative flex h-screen overflow-hidden bg-[var(--app-bg)]">
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <Sidebar isOpen={sidebarOpen} onClose={closeSidebar} />
 
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Header title={resolvedTitle} onMenuClick={() => setSidebarOpen(true)} actions={actions} />
+        <Header title={resolvedTitle} onMenuClick={openSidebar} actions={actions} />
         <main
           className={cn(
             'flex-1 overflow-y-auto',

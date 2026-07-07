@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Send } from 'lucide-react';
-import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { useI18n } from '@/hooks/useI18n';
+import { usePageHeader } from '@/hooks/usePageHeader';
 import { productivityService } from '@/services/productivity.service';
 import { useAuthStore } from '@/stores/auth.store';
 import type { ChatMessage, Conversation } from '@/types';
@@ -34,6 +34,9 @@ export function MessagesPage() {
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const lastSentRef = useRef<{ content: string; at: number } | null>(null);
+
+  usePageHeader({ title: t('page.messages') });
 
   const loadConversations = useCallback(async (silent = false) => {
     if (!silent) setIsLoadingConversations(true);
@@ -104,14 +107,39 @@ export function MessagesPage() {
   const outgoingRole = user?.role === 'paciente' ? 'paciente' : 'medico';
 
   async function handleSend() {
-    if (!selectedConversation || !draft.trim()) return;
+    if (!selectedConversation || !draft.trim() || isSending) return;
+
+    const content = draft.trim();
+    const now = Date.now();
+    const lastSent = lastSentRef.current;
+
+    if (lastSent && lastSent.content === content && now - lastSent.at < 2000) {
+      return;
+    }
+
+    const optimisticId = `temp-${now}`;
+    const optimisticMessage: ChatMessage = {
+      id: optimisticId,
+      content,
+      sender: outgoingRole,
+      createdAt: new Date().toISOString(),
+      conversationId: selectedConversation.id,
+    };
+
     setIsSending(true);
     setError(null);
+    setMessages((current) => [...current, optimisticMessage]);
+    setDraft('');
+
     try {
-      const message = await productivityService.sendMessage(selectedConversation.id, draft.trim());
-      setMessages((current) => [...current, message]);
-      setDraft('');
+      const message = await productivityService.sendMessage(selectedConversation.id, content);
+      lastSentRef.current = { content, at: Date.now() };
+      setMessages((current) =>
+        current.map((item) => (item.id === optimisticId ? message : item)),
+      );
     } catch (sendError) {
+      setMessages((current) => current.filter((item) => item.id !== optimisticId));
+      setDraft(content);
       setError(sendError instanceof Error ? sendError.message : t('messages.sendError'));
     } finally {
       setIsSending(false);
@@ -119,7 +147,7 @@ export function MessagesPage() {
   }
 
   return (
-    <AppLayout title={t('page.messages')}>
+    <>
       <PageErrorBanner error={error} onRetry={() => void loadConversations()} />
 
       <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -194,6 +222,6 @@ export function MessagesPage() {
           </div>
         </Card>
       </div>
-    </AppLayout>
+    </>
   );
 }

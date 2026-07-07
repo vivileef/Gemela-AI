@@ -17,15 +17,15 @@ import { PatientDashboardView } from '@/components/dashboard/PatientDashboardVie
 import { RecentActivityPanel } from '@/components/dashboard/RecentActivityPanel';
 import { ChartCardSkeleton, StatCardSkeleton } from '@/components/ui/Skeleton';
 import { StatCard } from '@/components/ui/StatCard';
-import { AppLayout } from '@/layouts/AppLayout';
+import { dashboardService } from '@/services/dashboard.service';
 import { aiService } from '@/services/ai.service';
 import {
   PATIENTS_CHANGED_EVENT,
   isPatientsChangedStorageEvent,
-  patientsService,
 } from '@/services/patients.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useI18n } from '@/hooks/useI18n';
+import { usePageHeader } from '@/hooks/usePageHeader';
 import type { AiReport, Patient, PatientEvolutionPoint, RecentActivity, RiskSummaryItem } from '@/types';
 
 function getMonthKey(date: Date): string {
@@ -147,6 +147,9 @@ export function DashboardPage() {
   const [reports, setReports] = useState<AiReport[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [clinicalSummary, setClinicalSummary] = useState<Awaited<ReturnType<typeof dashboardService.getClinicalSummary>> | null>(null);
+
+  usePageHeader({ title: isClinicalUser ? t('page.dashboard') : t('page.mySummary') });
 
   const loadDashboardData = useCallback(async (showLoading = true) => {
     if (showLoading) {
@@ -156,12 +159,10 @@ export function DashboardPage() {
 
     try {
       if (isClinicalUser) {
-        const [nextPatients, nextReports] = await Promise.all([
-          patientsService.listPatients(),
-          aiService.listReports(),
-        ]);
-        setPatients(nextPatients);
-        setReports(nextReports);
+        const summary = await dashboardService.getClinicalSummary();
+        setClinicalSummary(summary);
+        setPatients([]);
+        setReports([]);
       } else {
         const nextReports = await aiService.listReports();
         setPatients([]);
@@ -208,56 +209,41 @@ export function DashboardPage() {
     };
   }, [loadDashboardData]);
 
-  const stats = useMemo(() => {
+  const fallbackStats = useMemo(() => {
     const now = new Date();
-
-    const newPatientsThisMonth = patients.filter((patient) => isSameMonth(patient.createdAt, now)).length;
-
-    const highOrMediumRisks = patients.filter((patient) => patient.riskLevel !== 'low');
+    const activePatients = patients.filter((patient) => (patient.careLinkStatus ?? 'active') === 'active');
+    const newPatientsThisMonth = activePatients.filter((patient) => isSameMonth(patient.createdAt, now)).length;
+    const highOrMediumRisks = activePatients.filter((patient) => patient.riskLevel !== 'low');
     const risksChangedThisMonth = highOrMediumRisks.filter((patient) => isSameMonth(patient.updatedAt, now)).length;
-
-    const consultations = patients.flatMap((patient) =>
+    const consultations = activePatients.flatMap((patient) =>
       patient.history.filter((entry) => entry.category === 'consulta'),
     );
-
     const consultationsThisMonth = consultations.filter((entry) => isSameMonth(entry.date, now)).length;
-
     const reportsThisMonth = reports.filter((report) => isSameMonth(report.createdAt, now)).length;
 
     return {
-      patients: {
-        total: patients.length,
-        change: newPatientsThisMonth,
-      },
-      risks: {
-        total: highOrMediumRisks.length,
-        change: risksChangedThisMonth,
-      },
-      consultations: {
-        total: consultations.length,
-        change: consultationsThisMonth,
-      },
-      reports: {
-        total: reports.length,
-        change: reportsThisMonth,
-      },
+      patients: { total: activePatients.length, change: newPatientsThisMonth },
+      risks: { total: highOrMediumRisks.length, change: risksChangedThisMonth },
+      consultations: { total: consultations.length, change: consultationsThisMonth },
+      reports: { total: reports.length, change: reportsThisMonth },
     };
   }, [patients, reports]);
 
-  const patientEvolution = useMemo(() => buildPatientEvolution(patients), [patients]);
-  const riskSummary = useMemo(() => buildRiskSummary(patients), [patients]);
-  const recentActivities = useMemo(() => buildRecentActivity(patients, reports), [patients, reports]);
+  const fallbackPatientEvolution = useMemo(() => buildPatientEvolution(patients), [patients]);
+  const fallbackRiskSummary = useMemo(() => buildRiskSummary(patients), [patients]);
+  const fallbackRecentActivities = useMemo(() => buildRecentActivity(patients, reports), [patients, reports]);
+
+  const stats = clinicalSummary?.stats ?? fallbackStats;
+  const patientEvolution = clinicalSummary?.patientEvolution ?? fallbackPatientEvolution;
+  const riskSummary = clinicalSummary?.riskSummary ?? fallbackRiskSummary;
+  const recentActivities = clinicalSummary?.recentActivity ?? fallbackRecentActivities;
 
   if (!isClinicalUser) {
-    return (
-      <AppLayout title={t('page.mySummary')}>
-        <PatientDashboardView />
-      </AppLayout>
-    );
+    return <PatientDashboardView />;
   }
 
   return (
-    <AppLayout>
+    <>
       <section className="mb-5 flex flex-col gap-3 lg:mb-7 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-[var(--text)] sm:text-2xl">
@@ -389,6 +375,6 @@ export function DashboardPage() {
           <RecentActivityPanel activities={recentActivities} />
         )}
       </Card>
-    </AppLayout>
+    </>
   );
 }

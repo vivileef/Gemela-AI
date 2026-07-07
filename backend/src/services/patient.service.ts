@@ -10,6 +10,7 @@ import type {
   PatientRiskLevel,
   PatientStatus,
   RecordExportFormat,
+  CareLinkStatus,
   UpdateConsentInput,
   UpdatePatientInput,
   UpdateSelfPatientInput,
@@ -35,7 +36,8 @@ import type { AiReportRepository } from '../repositories/ai-report.repository';
 import type { MessagesRepository } from '../repositories/messages.repository';
 import type { PatientRepository } from '../repositories/patient.repository';
 import type { UserRepository } from '../repositories/user.repository';
-import { ensureDoctorPatientConversation, isDoctorPatientLink } from './care-link.service';
+import type { DoctorArchivedPatientsRepository } from '../repositories/doctor-archived-patients.repository';
+import { ensureDoctorPatientConversation, isDoctorPatientLink, isPendingCareRequest } from './care-link.service';
 import {
   buildRecordExportBuffer,
   buildRecordFilename,
@@ -55,16 +57,34 @@ export class PatientService {
     private readonly userRepository: UserRepository,
     private readonly aiReportRepository: AiReportRepository,
     private readonly messagesRepository: MessagesRepository,
+    private readonly doctorArchivedPatientsRepository: DoctorArchivedPatientsRepository,
   ) {}
 
   async listPatients(context: PatientAccessContext): Promise<PatientDto[]> {
-    const patients = context.roles.includes('admin')
-      ? await this.patientRepository.findManyAll()
-      : context.roles.includes('paciente')
-        ? await this.patientRepository.findManyByLinkedUser(context.userProfileId)
-        : await this.patientRepository.findManyByOwner(context.userProfileId);
+    if (context.roles.includes('admin')) {
+      const patients = await this.patientRepository.findManyAll();
+      return patients.map((patient) => this.mapToDto(patient, new Set()));
+    }
 
-    return patients.map((patient) => this.mapToDto(patient));
+    if (context.roles.includes('paciente')) {
+      const patients = await this.patientRepository.findManyByLinkedUser(context.userProfileId);
+      return patients.map((patient) => this.mapToDto(patient, new Set()));
+    }
+
+    const [ownedPatients, pendingPatients, archivedPatientIds] = await Promise.all([
+      this.patientRepository.findManyByOwner(context.userProfileId),
+      this.patientRepository.findManyPendingCareRequests(),
+      this.doctorArchivedPatientsRepository.findPatientIdsByDoctor(context.userProfileId),
+    ]);
+
+    const archivedIds = new Set(archivedPatientIds);
+    const ownedIds = new Set(ownedPatients.map((patient) => patient.id));
+    const patients = [
+      ...pendingPatients.filter((patient) => !ownedIds.has(patient.id)),
+      ...ownedPatients,
+    ];
+
+    return patients.map((patient) => this.mapToDto(patient, archivedIds));
   }
 
   async linkAccountOnRegistration(userProfileId: string, email: string, fullName: string): Promise<PatientDto | null> {
@@ -79,7 +99,7 @@ export class PatientService {
 
       for (const existing of existingLinked) {
         if (existing.id === matchedRecord.id) {
-          return this.mapToDto(existing);
+          return this.mapToDto(existing, new Set());
         }
 
         if (existing.ownerUserProfileId === userProfileId) {
@@ -89,16 +109,16 @@ export class PatientService {
 
       const linked = await this.patientRepository.linkToUserProfile(matchedRecord.id, userProfileId);
       await this.ensureCareConversation(linked);
-      return this.mapToDto(linked);
+      return this.mapToDto(linked, new Set());
     }
 
     const existingLinked = await this.patientRepository.findManyByLinkedUser(userProfileId);
     if (existingLinked.length > 0) {
-      return this.mapToDto(existingLinked[0]);
+      return this.mapToDto(existingLinked[0], new Set());
     }
 
     const patient = await this.createSelfServicePatient(userProfileId, email, fullName);
-    return this.mapToDto(patient);
+    return this.mapToDto(patient, new Set());
   }
 
   async tryLinkPatientByContactEmail(patientId: string, contactEmail?: string | null): Promise<void> {
@@ -141,7 +161,57 @@ export class PatientService {
 
   async getPatient(context: PatientAccessContext, patientId: string): Promise<PatientDto> {
     const patient = await this.requireAccessiblePatient(context, patientId);
-    return this.mapToDto(patient);
+    const archivedIds = await this.getArchivedIdsForDoctor(context);
+    return this.mapToDto(patient, archivedIds);
+  }
+
+  async acceptPatient(context: PatientAccessContext, patientId: string): Promise<PatientDto> {
+    this.assertCanManagePatients(context);
+
+    const patient = await this.patientRepository.findById(patientId);
+
+    if (!patient) {
+      throw new HttpError(404, 'Paciente no encontrado.');
+    }
+
+    if (!isPendingCareRequest(patient)) {
+      throw new HttpError(400, 'Esta ficha clínica no está pendiente de aceptación.');
+    }
+
+    const transferred = await this.patientRepository.transferOwnership(patientId, context.userProfileId);
+    await this.ensureCareConversation(transferred);
+
+    const archivedIds = await this.getArchivedIdsForDoctor(context);
+    return this.mapToDto(transferred, archivedIds);
+  }
+
+  async archivePatient(context: PatientAccessContext, patientId: string): Promise<PatientDto> {
+    this.assertCanManagePatients(context);
+
+    const patient = await this.requireAccessiblePatient(context, patientId);
+
+    if (patient.ownerUserProfileId !== context.userProfileId && !context.roles.includes('admin')) {
+      throw new HttpError(403, 'Solo puedes retirar pacientes de tu propia lista.');
+    }
+
+    if (isPendingCareRequest(patient)) {
+      throw new HttpError(400, 'No puedes retirar una solicitud pendiente. Acepta o ignora la solicitud.');
+    }
+
+    await this.doctorArchivedPatientsRepository.archive(context.userProfileId, patientId);
+
+    const archivedIds = await this.getArchivedIdsForDoctor(context);
+    return this.mapToDto(patient, archivedIds);
+  }
+
+  async restorePatient(context: PatientAccessContext, patientId: string): Promise<PatientDto> {
+    this.assertCanManagePatients(context);
+
+    const patient = await this.requireAccessiblePatient(context, patientId);
+    await this.doctorArchivedPatientsRepository.restore(context.userProfileId, patientId);
+
+    const archivedIds = await this.getArchivedIdsForDoctor(context);
+    return this.mapToDto(patient, archivedIds);
   }
 
   async createPatient(context: PatientAccessContext, input: CreatePatientInput): Promise<PatientDto> {
@@ -159,7 +229,7 @@ export class PatientService {
       await this.ensureCareConversation(refreshed);
     }
 
-    return this.mapToDto(refreshed ?? patient);
+    return this.mapToDto(refreshed ?? patient, new Set());
   }
 
   async updatePatient(context: PatientAccessContext, patientId: string, input: UpdatePatientInput): Promise<PatientDto> {
@@ -186,7 +256,7 @@ export class PatientService {
       await this.ensureCareConversation(refreshed);
     }
 
-    return this.mapToDto(refreshed ?? patient);
+    return this.mapToDto(refreshed ?? patient, new Set());
   }
 
   async getSelfProfile(context: PatientAccessContext): Promise<PatientSelfProfileDto> {
@@ -273,7 +343,7 @@ export class PatientService {
     const reports = await this.aiReportRepository.findManyByLinkedPatientUser(context.userProfileId);
     const wellnessLogs = await this.patientRepository.findWellnessLogsByPatientId(patient.id, 30);
     const exportable: ExportableMedicalRecord = {
-      patient: this.mapToDto(patient),
+      patient: this.mapToDto(patient, new Set()),
       careTeam: selfProfile.careTeam,
       healthDataConsent: patient.healthDataConsent,
       healthDataConsentAt: patient.healthDataConsentAt?.toISOString() ?? null,
@@ -350,7 +420,7 @@ export class PatientService {
       ...metrics,
     });
 
-    return this.mapToDto(patient);
+    return this.mapToDto(patient, new Set());
   }
 
   async getTwinSummary(context: PatientAccessContext, patientId: string): Promise<DigitalTwinSummaryDto> {
@@ -449,6 +519,10 @@ export class PatientService {
     }
 
     if (!context.roles.includes('admin') && patient.ownerUserProfileId !== context.userProfileId) {
+      if (context.roles.includes('medico') && isPendingCareRequest(patient)) {
+        return patient;
+      }
+
       if (!context.roles.includes('paciente') || patient.linkedUserProfileId !== context.userProfileId) {
         throw new HttpError(403, 'No tienes permisos para acceder a este paciente.');
       }
@@ -692,7 +766,7 @@ export class PatientService {
 
   private async mapToSelfDto(patient: PatientRecord): Promise<PatientSelfProfileDto> {
     return {
-      ...this.mapToDto(patient),
+      ...this.mapToDto(patient, new Set()),
       careTeam: await this.resolveCareTeam(patient),
       healthDataConsent: patient.healthDataConsent,
       healthDataConsentAt: patient.healthDataConsentAt?.toISOString() ?? null,
@@ -761,7 +835,39 @@ export class PatientService {
     return (diffDays % cycleLength) + 1;
   }
 
-  private mapToDto(patient: PatientRecord): PatientDto {
+  private async getArchivedIdsForDoctor(context: PatientAccessContext): Promise<Set<string>> {
+    if (!context.roles.includes('medico') && !context.roles.includes('admin')) {
+      return new Set();
+    }
+
+    if (context.roles.includes('admin')) {
+      return new Set();
+    }
+
+    const archivedPatientIds = await this.doctorArchivedPatientsRepository.findPatientIdsByDoctor(
+      context.userProfileId,
+    );
+
+    return new Set(archivedPatientIds);
+  }
+
+  private resolveCareLinkStatus(patient: PatientRecord, archivedIds: Set<string>): CareLinkStatus {
+    if (archivedIds.has(patient.id)) {
+      return 'archived';
+    }
+
+    if (isPendingCareRequest(patient)) {
+      return 'pending';
+    }
+
+    if (isDoctorPatientLink(patient)) {
+      return 'active';
+    }
+
+    return 'self';
+  }
+
+  private mapToDto(patient: PatientRecord, archivedIds: Set<string> = new Set()): PatientDto {
     return {
       id: patient.id,
       fullName: patient.fullName,
@@ -788,6 +894,7 @@ export class PatientService {
         notes: entry.notes,
       })),
       wellnessProfile: wellnessProfileSchema.parse(patient.wellnessProfile),
+      careLinkStatus: this.resolveCareLinkStatus(patient, archivedIds),
       createdAt: patient.createdAt.toISOString(),
       updatedAt: patient.updatedAt.toISOString(),
     };

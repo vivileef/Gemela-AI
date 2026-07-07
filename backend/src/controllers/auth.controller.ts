@@ -80,4 +80,16 @@ export class AuthController {
       message: 'Contraseña actualizada correctamente.',
     });
   });
+
+  deleteAccount = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    if (!req.auth) {
+      throw new HttpError(401, 'No se pudo obtener el contexto de autenticación.');
+    }
+
+    await this.authService.deleteAccount(req.auth.supabaseUserId, req.auth.userProfileId);
+
+    res.status(200).json({
+      message: 'Cuenta eliminada correctamente.',
+    });
+  });
 }

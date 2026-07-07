@@ -10,6 +10,7 @@ import { CalendarRepository } from '../repositories/calendar.repository';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { AiReportRepository } from '../repositories/ai-report.repository';
 import { SettingsRepository } from '../repositories/settings.repository';
+import { DoctorArchivedPatientsRepository } from '../repositories/doctor-archived-patients.repository';
 
 interface DemoUser {
   email: string;
@@ -446,6 +447,7 @@ async function main(): Promise<void> {
     userRepository,
     new AiReportRepository(supabaseAdmin),
     messagesRepository,
+    new DoctorArchivedPatientsRepository(supabaseAdmin),
   );
 
   await roleService.ensureDefaultRoles();

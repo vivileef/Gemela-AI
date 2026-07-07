@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AppLayout } from '@/layouts/AppLayout';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { useI18n } from '@/hooks/useI18n';
+import { usePageHeader } from '@/hooks/usePageHeader';
 import { authService } from '@/services/auth.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
@@ -27,6 +27,10 @@ export function SettingsPage() {
   const [passwordForm, setPasswordForm] = useState({ current: '', next: '', confirm: '' });
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+
+  usePageHeader({ title: t('settings') });
 
   const refresh = useCallback(async () => {
     setError(null);
@@ -94,15 +98,36 @@ export function SettingsPage() {
   }
 
   if (!settings) {
-    return (
-      <AppLayout title={t('settings')}>
-        <p className="text-sm text-[var(--text-muted)]">{t('loading')}</p>
-      </AppLayout>
-    );
+    return <p className="text-sm text-[var(--text-muted)]">{t('loading')}</p>;
+  }
+
+  async function handleDeleteAccount() {
+    if (!deleteConfirm) {
+      setError(t('settings.deleteAccountConfirmRequired'));
+      return;
+    }
+
+    if (!token) {
+      setError(t('settings.deleteAccountError'));
+      return;
+    }
+
+    setIsDeletingAccount(true);
+    setError(null);
+
+    try {
+      await authService.deleteAccount(token);
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : t('settings.deleteAccountError'));
+    } finally {
+      setIsDeletingAccount(false);
+    }
   }
 
   return (
-    <AppLayout title={t('settings')}>
+    <>
       <PageErrorBanner error={error} onRetry={() => void refresh()} />
 
       <div className="mx-auto grid max-w-3xl grid-cols-1 gap-4">
@@ -258,7 +283,29 @@ export function SettingsPage() {
             </Button>
           </div>
         </Card>
+
+        <Card padding="lg" className="border-red-500/30">
+          <CardHeader title={t('settings.deleteAccountTitle')} subtitle={t('settings.deleteAccountDesc')} />
+          <label className="mt-4 flex items-start gap-3 text-sm text-[var(--text)]">
+            <input
+              type="checkbox"
+              checked={deleteConfirm}
+              onChange={(event) => setDeleteConfirm(event.target.checked)}
+              className="mt-1 h-4 w-4 rounded"
+            />
+            {t('settings.deleteAccountConfirm')}
+          </label>
+          <Button
+            type="button"
+            variant="ghost"
+            className="mt-4 text-red-500"
+            isLoading={isDeletingAccount}
+            onClick={() => void handleDeleteAccount()}
+          >
+            {t('settings.deleteAccountAction')}
+          </Button>
+        </Card>
       </div>
-    </AppLayout>
+    </>
   );
 }

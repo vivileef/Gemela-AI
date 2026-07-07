@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar as CalendarIcon, MapPin, Plus } from 'lucide-react';
-import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -8,6 +7,7 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { useI18n } from '@/hooks/useI18n';
+import { usePageHeader } from '@/hooks/usePageHeader';
 import { PATIENTS_CHANGED_EVENT, patientsService } from '@/services/patients.service';
 import { productivityService } from '@/services/productivity.service';
 import { useAuthStore } from '@/stores/auth.store';
@@ -84,6 +84,7 @@ export function CalendarPage() {
   const { t } = useI18n();
   const user = useAuthStore((state) => state.user);
   const isPatient = user?.role === 'paciente';
+
   const [patients, setPatients] = useState<Patient[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
@@ -214,18 +215,18 @@ export function CalendarPage() {
     { value: 'pendiente', label: 'eventStatus.pendiente' },
   ];
 
+  usePageHeader({
+    title: isPatient ? t('calendar.myAppointments') : t('page.calendar'),
+    actions: !isPatient ? (
+      <Button size="sm" onClick={() => setShowForm(true)} disabled={!patients.length}>
+        <Plus className="h-4 w-4" />
+        {t('calendar.newEvent')}
+      </Button>
+    ) : undefined,
+  });
+
   return (
-    <AppLayout
-      title={isPatient ? t('calendar.myAppointments') : t('page.calendar')}
-      actions={
-        !isPatient ? (
-          <Button size="sm" onClick={() => setShowForm(true)} disabled={!patients.length}>
-            <Plus className="h-4 w-4" />
-            {t('calendar.newEvent')}
-          </Button>
-        ) : undefined
-      }
-    >
+    <>
       <PageErrorBanner error={error} onRetry={() => void loadEvents()} />
 
       <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
@@ -368,6 +369,6 @@ export function CalendarPage() {
           </div>
         </Modal>
       )}
-    </AppLayout>
+    </>
   );
 }

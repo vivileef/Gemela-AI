@@ -8,6 +8,12 @@ export function isDoctorPatientLink(patient: PatientRecord): boolean {
   );
 }
 
+export function isPendingCareRequest(patient: PatientRecord): boolean {
+  return Boolean(
+    patient.linkedUserProfileId && patient.ownerUserProfileId === patient.linkedUserProfileId,
+  );
+}
+
 export async function ensureDoctorPatientConversation(
   messagesRepository: MessagesRepository,
   userRepository: UserRepository,

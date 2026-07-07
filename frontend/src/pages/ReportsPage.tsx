@@ -11,7 +11,6 @@ import {
   History,
   Trash2,
 } from 'lucide-react';
-import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -20,6 +19,7 @@ import { Modal } from '@/components/ui/Modal';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useI18n } from '@/hooks/useI18n';
+import { usePageHeader } from '@/hooks/usePageHeader';
 import { downloadReport } from '@/lib/report-export';
 import { formatDate } from '@/lib/utils';
 import { aiService } from '@/services/ai.service';
@@ -216,28 +216,30 @@ export function ReportsPage() {
     setViewMode('version');
   }
 
-  return (
-    <AppLayout
-      title={t('page.reports')}
-      actions={
-        <div className="flex flex-wrap gap-2">
-          {reports.length > 0 && (
-            <Button size="sm" variant="outline" isLoading={isExporting} onClick={() => void handleBulkExport()}>
-              <FileSpreadsheet className="h-4 w-4" />
-              {t('reports.exportAll')}
+  usePageHeader({
+    title: t('page.reports'),
+    actions: (
+      <div className="flex flex-wrap gap-2">
+        {reports.length > 0 && (
+          <Button size="sm" variant="outline" isLoading={isExporting} onClick={() => void handleBulkExport()}>
+            <FileSpreadsheet className="h-4 w-4" />
+            {t('reports.exportAll')}
+          </Button>
+        )}
+        {canGenerate ? (
+          <Link to="/consultations">
+            <Button size="sm" variant="secondary">
+              <Brain className="h-4 w-4" />
+              {t('page.consultations')}
             </Button>
-          )}
-          {canGenerate ? (
-            <Link to="/consultations">
-              <Button size="sm" variant="secondary">
-                <Brain className="h-4 w-4" />
-                {t('page.consultations')}
-              </Button>
-            </Link>
-          ) : undefined}
-        </div>
-      }
-    >
+          </Link>
+        ) : undefined}
+      </div>
+    ),
+  });
+
+  return (
+    <>
       <PageErrorBanner error={error} onRetry={() => void loadReports()} />
 
       <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
@@ -443,6 +445,6 @@ export function ReportsPage() {
           {t('reports.deleteHint')}
         </p>
       </Modal>
-    </AppLayout>
+    </>
   );
 }

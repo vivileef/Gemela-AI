@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, HeartPulse, MessageSquare, Pencil, ShieldCheck, Stethoscope } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -15,6 +14,7 @@ import { WellnessFormFields } from '@/components/wellness/WellnessFormFields';
 import { WellnessHistorySection } from '@/components/wellness/WellnessHistorySection';
 import { WellnessPanel } from '@/components/wellness/WellnessPanel';
 import { useI18n } from '@/hooks/useI18n';
+import { usePageHeader } from '@/hooks/usePageHeader';
 import { patientsService } from '@/services/patients.service';
 import type {
   Patient,
@@ -84,6 +84,8 @@ export function MyHealthPage() {
   const [patient, setPatient] = useState<PatientSelfProfile | null>(null);
   const [form, setForm] = useState<HealthFormState | null>(null);
   const [activeTab, setActiveTab] = useState<'summary' | 'wellness' | 'history' | 'record'>('summary');
+
+  usePageHeader({ title: t('page.myHealth') });
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -195,7 +197,7 @@ export function MyHealthPage() {
   const historyCategoryLabel = (category: Patient['history'][number]['category']) => t(`history.${category}`);
 
   return (
-    <AppLayout>
+    <>
       <PageErrorBanner error={error} onRetry={() => void loadProfile()} />
 
       {success && (
@@ -273,6 +275,8 @@ export function MyHealthPage() {
                       {t('health.sendMessage')}
                     </Link>
                   </div>
+                ) : patient.careLinkStatus === 'pending' ? (
+                  <p className="text-sm text-[var(--text-muted)]">{t('health.pendingCareTeam')}</p>
                 ) : (
                   <p className="text-sm text-[var(--text-muted)]">{t('health.noCareTeam')}</p>
                 )}
@@ -427,6 +431,6 @@ export function MyHealthPage() {
           </>
         )}
       </Modal>
-    </AppLayout>
+    </>
   );
 }

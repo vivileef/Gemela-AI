@@ -1,23 +1,29 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Plus, Trash2, Users } from 'lucide-react';
-import { AppLayout } from '@/layouts/AppLayout';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { MoreHorizontal, Plus, Trash2, UserCheck, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { DropdownDivider, DropdownItem, DropdownMenu } from '@/components/ui/DropdownMenu';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { SegmentTabs } from '@/components/ui/SegmentTabs';
 import { Skeleton, StatCardSkeleton } from '@/components/ui/Skeleton';
 import { formatDate } from '@/lib/utils';
-import { PatientTwinExplorer } from '@/components/digital-twin';
 import { WellnessFormFields } from '@/components/wellness/WellnessFormFields';
-import { WellnessHistorySection } from '@/components/wellness/WellnessHistorySection';
 import { WellnessPanel } from '@/components/wellness/WellnessPanel';
 import { useI18n } from '@/hooks/useI18n';
+import { usePageHeader } from '@/hooks/usePageHeader';
 import { PATIENTS_CHANGED_EVENT, isPatientsChangedStorageEvent, patientsService } from '@/services/patients.service';
 import type { HistoryCategory, Patient, PatientRiskLevel, PatientStatus, PatientWellnessProfile } from '@/types';
 import { DEFAULT_WELLNESS_PROFILE } from '@/types';
+
+const PatientTwinExplorer = lazy(() =>
+  import('@/components/digital-twin').then((m) => ({ default: m.PatientTwinExplorer })),
+);
+const WellnessHistorySection = lazy(() =>
+  import('@/components/wellness/WellnessHistorySection').then((m) => ({ default: m.WellnessHistorySection })),
+);
 
 interface PatientFormState {
   fullName: string;
@@ -115,6 +121,27 @@ export function PatientsPage() {
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [isNewPatient, setIsNewPatient] = useState(false);
   const [detailTab, setDetailTab] = useState<'overview' | 'twin' | 'wellness' | 'history'>('overview');
+  const [listTab, setListTab] = useState<'active' | 'pending' | 'archived'>('active');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [isAccepting, setIsAccepting] = useState(false);
+
+  const filteredPatients = useMemo(() => {
+    return patients.filter((patient) => {
+      const status = patient.careLinkStatus ?? 'active';
+
+      if (listTab === 'pending') {
+        return status === 'pending';
+      }
+
+      if (listTab === 'archived') {
+        return status === 'archived';
+      }
+
+      return status === 'active';
+    });
+  }, [listTab, patients]);
+
+  usePageHeader({ title: t('page.patients') });
 
   useEffect(() => {
     void loadPatients();
@@ -140,15 +167,16 @@ export function PatientsPage() {
   }, []);
 
   const selectedPatient = useMemo(
-    () => patients.find((patient) => patient.id === selectedPatientId) ?? null,
-    [patients, selectedPatientId],
+    () => filteredPatients.find((patient) => patient.id === selectedPatientId) ?? patients.find((patient) => patient.id === selectedPatientId) ?? null,
+    [filteredPatients, patients, selectedPatientId],
   );
 
   const metrics = useMemo(() => {
-    const total = patients.length;
-    const highRisk = patients.filter((patient) => patient.riskLevel === 'high').length;
-    const historyEntries = patients.reduce((count, patient) => count + patient.history.length, 0);
-    const avgBmi = total === 0 ? 0 : patients.reduce((sum, patient) => sum + patient.bmi, 0) / total;
+    const activePatients = patients.filter((patient) => (patient.careLinkStatus ?? 'active') === 'active');
+    const total = activePatients.length;
+    const highRisk = activePatients.filter((patient) => patient.riskLevel === 'high').length;
+    const historyEntries = activePatients.reduce((count, patient) => count + patient.history.length, 0);
+    const avgBmi = total === 0 ? 0 : activePatients.reduce((sum, patient) => sum + patient.bmi, 0) / total;
 
     return { total, highRisk, historyEntries, avgBmi };
   }, [patients]);
@@ -282,8 +310,55 @@ export function PatientsPage() {
     }
   }
 
+  async function handleAcceptPatient() {
+    if (!selectedPatient) return;
+
+    setIsAccepting(true);
+    setActionError(null);
+
+    try {
+      const accepted = await patientsService.acceptPatient(selectedPatient.id);
+      await loadPatients(false);
+      setSelectedPatientId(accepted.id);
+      setListTab('active');
+    } catch (acceptError) {
+      setActionError(acceptError instanceof Error ? acceptError.message : t('patients.acceptError'));
+    } finally {
+      setIsAccepting(false);
+    }
+  }
+
+  async function handleArchivePatient() {
+    if (!selectedPatient) return;
+
+    setActionError(null);
+
+    try {
+      await patientsService.archivePatient(selectedPatient.id);
+      await loadPatients(false);
+      setSelectedPatientId('');
+    } catch (archiveError) {
+      setActionError(archiveError instanceof Error ? archiveError.message : t('patients.archiveError'));
+    }
+  }
+
+  async function handleRestorePatient() {
+    if (!selectedPatient) return;
+
+    setActionError(null);
+
+    try {
+      const restored = await patientsService.restorePatient(selectedPatient.id);
+      await loadPatients(false);
+      setSelectedPatientId(restored.id);
+      setListTab('active');
+    } catch (restoreError) {
+      setActionError(restoreError instanceof Error ? restoreError.message : t('patients.restoreError'));
+    }
+  }
+
   return (
-    <AppLayout title={t('page.patients')}>
+    <>
       <PageErrorBanner error={error ?? actionError} onRetry={() => void loadPatients()} />
 
       <div className="mb-4 flex flex-wrap gap-2">
@@ -347,13 +422,26 @@ export function PatientsPage() {
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
         <Card padding="lg" className="h-fit">
           <CardHeader title={t('patients.registry')} subtitle={t('patients.registrySub')} />
+          <SegmentTabs
+            className="mb-4"
+            tabs={[
+              { id: 'active', label: t('patients.activeList') },
+              { id: 'pending', label: t('patients.pendingList') },
+              { id: 'archived', label: t('patients.archivedList') },
+            ]}
+            activeId={listTab}
+            onChange={(id) => {
+              setListTab(id as typeof listTab);
+              setSelectedPatientId('');
+            }}
+          />
           <div className="space-y-3">
             {isLoading ? (
               Array.from({ length: 4 }).map((_, index) => (
                 <Skeleton key={index} className="h-24 w-full rounded-2xl" />
               ))
-            ) : patients.length ? (
-              patients.map((patient) => (
+            ) : filteredPatients.length ? (
+              filteredPatients.map((patient) => (
                 <button
                   key={patient.id}
                   type="button"
@@ -375,18 +463,64 @@ export function PatientsPage() {
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Badge variant={statusVariant(patient.status)}>{statusLabel(patient.status)}</Badge>
+                    {(patient.careLinkStatus ?? 'active') === 'pending' && (
+                      <Badge variant="warning">{t('patients.pendingBadge')}</Badge>
+                    )}
                     <Badge variant="neutral">{formatDate(patient.updatedAt)}</Badge>
                   </div>
                 </button>
               ))
             ) : (
-              <p className="text-sm text-[var(--text-muted)]">{t('patients.noPatients')}</p>
+              <p className="text-sm text-[var(--text-muted)]">
+                {listTab === 'pending' ? t('patients.noPending') : listTab === 'archived' ? t('patients.noArchived') : t('patients.noPatients')}
+              </p>
             )}
           </div>
         </Card>
 
         {selectedPatient ? (
           <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-[var(--text)]">{selectedPatient.fullName}</h2>
+                <p className="text-sm text-[var(--text-muted)]">{selectedPatient.contactEmail ?? t('patients.noEmail')}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {(selectedPatient.careLinkStatus ?? 'active') === 'pending' && (
+                  <Button size="sm" onClick={() => void handleAcceptPatient()} isLoading={isAccepting}>
+                    <UserCheck className="h-4 w-4" />
+                    {t('patients.acceptPatient')}
+                  </Button>
+                )}
+                {(selectedPatient.careLinkStatus ?? 'active') === 'active' && (
+                  <Button size="sm" variant="outline" onClick={() => void handleArchivePatient()}>
+                    {t('patients.removePatient')}
+                  </Button>
+                )}
+                {(selectedPatient.careLinkStatus ?? 'active') === 'archived' && (
+                  <Button size="sm" variant="secondary" onClick={() => void handleRestorePatient()}>
+                    {t('patients.restorePatient')}
+                  </Button>
+                )}
+                <DropdownMenu
+                  open={menuOpen}
+                  onClose={() => setMenuOpen(false)}
+                  trigger={
+                    <Button size="sm" variant="outline" onClick={() => setMenuOpen((current) => !current)}>
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  }
+                >
+                  <DropdownItem onClick={openEditPatientModal}>{t('patients.editPatient')}</DropdownItem>
+                  <DropdownItem onClick={openHistoryModal}>{t('patients.registerHistory')}</DropdownItem>
+                  <DropdownDivider />
+                  <DropdownItem destructive onClick={() => void handleDeletePatient()}>
+                    {t('patients.deletePatient')}
+                  </DropdownItem>
+                </DropdownMenu>
+              </div>
+            </div>
+
             <SegmentTabs
               tabs={[
                 { id: 'overview', label: t('tabs.overview') },
@@ -408,16 +542,20 @@ export function PatientsPage() {
             {detailTab === 'twin' && (
               <Card padding="lg" className="overflow-hidden">
                 <CardHeader title={t('patients.digitalTwin')} subtitle={t('patients.digitalTwinSub')} />
-                <PatientTwinExplorer patient={selectedPatient} size="lg" embedded />
+                <Suspense fallback={<Skeleton className="h-80 w-full rounded-2xl" />}>
+                  <PatientTwinExplorer patient={selectedPatient} size="lg" embedded />
+                </Suspense>
               </Card>
             )}
 
             {detailTab === 'wellness' && (
-              <WellnessHistorySection
-                patientId={selectedPatient.id}
-                readonly
-                defaultProfile={selectedPatient.wellnessProfile ?? DEFAULT_WELLNESS_PROFILE}
-              />
+              <Suspense fallback={<Skeleton className="h-64 w-full rounded-2xl" />}>
+                <WellnessHistorySection
+                  patientId={selectedPatient.id}
+                  readonly
+                  defaultProfile={selectedPatient.wellnessProfile ?? DEFAULT_WELLNESS_PROFILE}
+                />
+              </Suspense>
             )}
 
             {detailTab === 'history' && (
@@ -529,6 +667,6 @@ export function PatientsPage() {
           <Button type="submit" form="history-form" isLoading={isHistorySaving}>{t('patients.registerHistory')}</Button>
         </div>
       </Modal>
-    </AppLayout>
+    </>
   );
 }

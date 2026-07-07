@@ -18,3 +18,4 @@ authRouter.post('/change-password', createRateLimiter(), authenticateRequest, va
 authRouter.post('/refresh', createRateLimiter(), validateBody(refreshAuthSchema), authController.refresh);
 authRouter.get('/me', authenticateRequest, authController.me);
 authRouter.post('/logout', authenticateRequest, authController.logout);
+authRouter.delete('/account', authenticateRequest, authController.deleteAccount);

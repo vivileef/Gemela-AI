@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Brain, RefreshCw, Sparkles } from 'lucide-react';
-import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { useI18n } from '@/hooks/useI18n';
+import { usePageHeader } from '@/hooks/usePageHeader';
 import { patientsService } from '@/services/patients.service';
 import { aiService } from '@/services/ai.service';
 import type { AiReport, Patient } from '@/types';
@@ -19,6 +19,7 @@ function scoreVariant(score: number) {
 
 export function ConsultationsPage() {
   const { t } = useI18n();
+  usePageHeader({ title: t('page.consultations') });
   const [patients, setPatients] = useState<Patient[]>([]);
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
   const [reports, setReports] = useState<AiReport[]>([]);
@@ -91,7 +92,7 @@ export function ConsultationsPage() {
   const activeReport = existingReport;
 
   return (
-    <AppLayout title={t('page.consultations')}>
+    <>
       <PageErrorBanner error={error} onRetry={() => void loadData()} />
 
       <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -213,6 +214,6 @@ export function ConsultationsPage() {
           )}
         </Card>
       </div>
-    </AppLayout>
+    </>
   );
 }

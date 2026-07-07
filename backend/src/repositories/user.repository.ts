@@ -114,6 +114,17 @@ export class UserRepository {
     return data ? this.mapProfileRow(data as UserProfileRow) : null;
   }
 
+  async deactivateProfile(userProfileId: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('user_profiles')
+      .update({ is_active: false })
+      .eq('id', userProfileId);
+
+    if (error) {
+      throw new Error(`No fue posible desactivar el perfil: ${error.message}`);
+    }
+  }
+
   async assignRole(userProfileId: string, roleId: string) {
     const { data, error } = await this.supabase
       .from('user_roles')

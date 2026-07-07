@@ -37,3 +37,6 @@ patientsRouter.post(
   validateBody(addHistoryEntrySchema),
   patientsController.addHistory,
 );
+patientsRouter.post('/:patientId/accept', authorizeRoles('admin', 'medico'), patientsController.accept);
+patientsRouter.post('/:patientId/archive', authorizeRoles('admin', 'medico'), patientsController.archive);
+patientsRouter.post('/:patientId/restore', authorizeRoles('admin', 'medico'), patientsController.restore);

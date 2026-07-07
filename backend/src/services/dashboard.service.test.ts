@@ -47,6 +47,7 @@ describe('DashboardService', () => {
     const service = new DashboardService(
       {
         findManyByOwner: async () => patients,
+        findManyPendingCareRequests: async () => [],
         findHistoryByPatientIds: async () => [
           {
             id: 'h1',

@@ -121,6 +121,39 @@ export class PatientRepository {
     return this.mapPatientRow(data as PatientRow);
   }
 
+  async findManyPendingCareRequests(): Promise<PatientRecord[]> {
+    const { data, error } = await this.supabase
+      .from('patients')
+      .select(PATIENT_SELECT_FIELDS)
+      .not('linked_user_profile_id', 'is', null)
+      .order('updated_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`No fue posible listar solicitudes pendientes: ${error.message}`);
+    }
+
+    const patients = ((data ?? []) as PatientRow[]).filter(
+      (row) => row.owner_user_profile_id === row.linked_user_profile_id,
+    );
+
+    return Promise.all(patients.map((row) => this.mapPatientRow(row)));
+  }
+
+  async transferOwnership(patientId: string, newOwnerUserProfileId: string): Promise<PatientRecord> {
+    const { data, error } = await this.supabase
+      .from('patients')
+      .update({ owner_user_profile_id: newOwnerUserProfileId })
+      .eq('id', patientId)
+      .select(PATIENT_SELECT_FIELDS)
+      .single();
+
+    if (error || !data) {
+      throw new Error(`No fue posible transferir la ficha clínica: ${error?.message ?? 'sin datos'}`);
+    }
+
+    return this.mapPatientRow(data as PatientRow);
+  }
+
   async findManyByLinkedUser(linkedUserProfileId: string): Promise<PatientRecord[]> {
     const { data, error } = await this.supabase
       .from('patients')

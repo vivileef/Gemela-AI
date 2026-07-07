@@ -107,17 +107,23 @@ export class DashboardService {
   }
 
   private async loadActivePatients(context: DashboardContext): Promise<PatientRecord[]> {
-    const [patients, archivedPatientIds] = await Promise.all([
-      context.roles.includes('admin')
-        ? this.patientRepository.findManyAll()
-        : this.patientRepository.findManyByOwner(context.userProfileId),
-      context.roles.includes('admin')
-        ? Promise.resolve([])
-        : this.doctorArchivedPatientsRepository.findPatientIdsByDoctor(context.userProfileId),
+    if (context.roles.includes('admin')) {
+      return this.patientRepository.findManyAll();
+    }
+
+    const [ownedPatients, pendingPatients, archivedPatientIds] = await Promise.all([
+      this.patientRepository.findManyByOwner(context.userProfileId),
+      this.patientRepository.findManyPendingCareRequests(),
+      this.doctorArchivedPatientsRepository.findPatientIdsByDoctor(context.userProfileId),
     ]);
 
     const archivedIds = new Set(archivedPatientIds);
-    return patients.filter((patient) => !archivedIds.has(patient.id));
+    const ownedIds = new Set(ownedPatients.map((patient) => patient.id));
+
+    return [
+      ...pendingPatients.filter((patient) => !ownedIds.has(patient.id) && !archivedIds.has(patient.id)),
+      ...ownedPatients.filter((patient) => !archivedIds.has(patient.id)),
+    ];
   }
 
   private buildPatientEvolution(patients: PatientRecord[]): ClinicalDashboardSummaryDto['patientEvolution'] {

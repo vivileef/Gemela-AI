@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { HeartPulse, ShieldAlert, Sparkles, TrendingUp } from 'lucide-react';
-import { AppLayout } from '@/layouts/AppLayout';
 import { useI18n } from '@/hooks/useI18n';
+import { usePageHeader } from '@/hooks/usePageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { EvolutionChart } from '@/components/charts/EvolutionChart';
@@ -20,6 +20,7 @@ const riskVariantMap = {
 
 export function DigitalTwinsPage() {
   const { t } = useI18n();
+  usePageHeader({ title: t('page.digitalTwins') });
   const [patients, setPatients] = useState<Patient[]>([]);
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
   const [summary, setSummary] = useState<DigitalTwinSummary | null>(null);
@@ -97,7 +98,7 @@ export function DigitalTwinsPage() {
   }
 
   return (
-    <AppLayout>
+    <>
       <PageErrorBanner error={error} onRetry={() => void loadPatients()} />
       {summaryError && <PageErrorBanner error={summaryError} onRetry={() => void loadSummary(selectedPatientId)} />}
 
@@ -277,6 +278,6 @@ export function DigitalTwinsPage() {
           )}
         </div>
       </div>
-    </AppLayout>
+    </>
   );
 }

@@ -132,6 +132,13 @@ export class AuthService {
       token,
     });
   }
+
+  async deleteAccount(token: string): Promise<void> {
+    await apiFetch<void>('/api/auth/account', {
+      method: 'DELETE',
+      token,
+    });
+  }
 }
 
 export const authService = new AuthService();

@@ -153,4 +153,34 @@ export class PatientsController {
 
     res.status(200).json({ data: logs });
   });
+
+  accept = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const patientId = Array.isArray(req.params.patientId) ? req.params.patientId[0] : req.params.patientId;
+    const patient = await this.patientService.acceptPatient(getPatientContext(req), patientId);
+
+    res.status(200).json({
+      message: 'Paciente aceptada correctamente.',
+      data: patient,
+    });
+  });
+
+  archive = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const patientId = Array.isArray(req.params.patientId) ? req.params.patientId[0] : req.params.patientId;
+    const patient = await this.patientService.archivePatient(getPatientContext(req), patientId);
+
+    res.status(200).json({
+      message: 'Paciente retirada de tu lista.',
+      data: patient,
+    });
+  });
+
+  restore = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const patientId = Array.isArray(req.params.patientId) ? req.params.patientId[0] : req.params.patientId;
+    const patient = await this.patientService.restorePatient(getPatientContext(req), patientId);
+
+    res.status(200).json({
+      message: 'Paciente restaurada en tu lista.',
+      data: patient,
+    });
+  });
 }

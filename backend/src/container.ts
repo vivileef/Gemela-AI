@@ -32,6 +32,7 @@ const patientService = new PatientService(
   userRepository,
   aiReportRepository,
   messagesRepository,
+  doctorArchivedPatientsRepository,
 );
 const aiStrategy = createAiStrategy();
 const aiService = new AiService(

@@ -206,6 +206,16 @@ export class AuthService {
     await this.dependencies.supabaseAdmin.auth.admin.signOut(data.user.id, 'global');
   }
 
+  async deleteAccount(supabaseUserId: string, userProfileId: string): Promise<void> {
+    await this.dependencies.userRepository.deactivateProfile(userProfileId);
+
+    const { error } = await this.dependencies.supabaseAdmin.auth.admin.deleteUser(supabaseUserId);
+
+    if (error) {
+      throw new HttpError(400, error.message ?? 'No fue posible eliminar la cuenta.');
+    }
+  }
+
   async getProfileBySupabaseUserId(supabaseUserId: string): Promise<AuthUserDto> {
     return this.getUserProfileBySupabaseUserId(supabaseUserId);
   }

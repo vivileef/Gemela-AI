@@ -1,4 +1,5 @@
 import { apiFetch, ApiError } from '@/lib/api';
+import { invalidateCache, readCache, writeCache } from '@/lib/request-cache';
 import { getAuthToken, mapServiceError } from '@/services/service.utils';
 import type {
   DigitalTwinSummary,
@@ -60,6 +61,8 @@ function notifyPatientsChanged(): void {
     return;
   }
 
+  invalidateCache('patients:');
+
   window.dispatchEvent(new Event(PATIENTS_CHANGED_EVENT));
 
   try {
@@ -89,8 +92,17 @@ class PatientsService {
       throw new PatientsServiceError('Debes iniciar sesión para ver los pacientes.');
     }
 
+    const cacheKey = 'patients:list';
+    const cached = readCache<Patient[]>(cacheKey);
+
+    if (cached) {
+      return cached;
+    }
+
     try {
-      return await apiFetch<Patient[]>('/api/patients', { token });
+      const patients = await apiFetch<Patient[]>('/api/patients', { token });
+      writeCache(cacheKey, patients, 30_000);
+      return patients;
     } catch (error) {
       mapServiceError(error, 'No fue posible cargar los pacientes.', PatientsServiceError);
     }
@@ -121,8 +133,17 @@ class PatientsService {
       throw new PatientsServiceError('Debes iniciar sesión para ver tu perfil clínico.');
     }
 
+    const cacheKey = 'patients:me';
+    const cached = readCache<PatientSelfProfile>(cacheKey);
+
+    if (cached) {
+      return cached;
+    }
+
     try {
-      return await apiFetch<PatientSelfProfile>('/api/patients/me', { token });
+      const profile = await apiFetch<PatientSelfProfile>('/api/patients/me', { token });
+      writeCache(cacheKey, profile, 30_000);
+      return profile;
     } catch (error) {
       mapServiceError(error, 'No fue posible cargar tu perfil clínico.', PatientsServiceError);
     }
@@ -278,10 +299,79 @@ class PatientsService {
       throw new PatientsServiceError('Debes iniciar sesión para ver la gemela digital.');
     }
 
+    const cacheKey = `patients:twin:${patientId}`;
+    const cached = readCache<DigitalTwinSummary>(cacheKey);
+
+    if (cached) {
+      return cached;
+    }
+
     try {
-      return await apiFetch<DigitalTwinSummary>(`/api/patients/${patientId}/twin-summary`, { token });
+      const summary = await apiFetch<DigitalTwinSummary>(`/api/patients/${patientId}/twin-summary`, { token });
+      writeCache(cacheKey, summary, 60_000);
+      return summary;
     } catch (error) {
       mapServiceError(error, 'No fue posible cargar la gemela digital.', PatientsServiceError);
+    }
+  }
+
+  async acceptPatient(patientId: string): Promise<Patient> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new PatientsServiceError('Debes iniciar sesión para aceptar pacientes.');
+    }
+
+    try {
+      const patient = await apiFetch<Patient>(`/api/patients/${patientId}/accept`, {
+        method: 'POST',
+        token,
+      });
+
+      notifyPatientsChanged();
+      return patient;
+    } catch (error) {
+      mapServiceError(error, 'No fue posible aceptar la solicitud.', PatientsServiceError);
+    }
+  }
+
+  async archivePatient(patientId: string): Promise<Patient> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new PatientsServiceError('Debes iniciar sesión para retirar pacientes.');
+    }
+
+    try {
+      const patient = await apiFetch<Patient>(`/api/patients/${patientId}/archive`, {
+        method: 'POST',
+        token,
+      });
+
+      notifyPatientsChanged();
+      return patient;
+    } catch (error) {
+      mapServiceError(error, 'No fue posible retirar la paciente.', PatientsServiceError);
+    }
+  }
+
+  async restorePatient(patientId: string): Promise<Patient> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new PatientsServiceError('Debes iniciar sesión para restaurar pacientes.');
+    }
+
+    try {
+      const patient = await apiFetch<Patient>(`/api/patients/${patientId}/restore`, {
+        method: 'POST',
+        token,
+      });
+
+      notifyPatientsChanged();
+      return patient;
+    } catch (error) {
+      mapServiceError(error, 'No fue posible restaurar la paciente.', PatientsServiceError);
     }
   }
 

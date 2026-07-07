@@ -91,6 +91,11 @@ function createService() {
     userRepository as never,
     aiReportRepository as never,
     messagesRepository as never,
+    {
+      findPatientIdsByDoctor: vi.fn().mockResolvedValue([]),
+      archive: vi.fn(),
+      restore: vi.fn(),
+    } as never,
   );
 
   return { service, patientRepository };

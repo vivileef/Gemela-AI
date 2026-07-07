@@ -146,6 +146,8 @@ export interface CareTeamMember {
   roleLabel: string;
 }
 
+export type CareLinkStatus = 'pending' | 'active' | 'archived' | 'self';
+
 export interface Patient {
   id: string;
   fullName: string;
@@ -166,6 +168,7 @@ export interface Patient {
   status: PatientStatus;
   history: MedicalHistoryEntry[];
   wellnessProfile: PatientWellnessProfile;
+  careLinkStatus?: CareLinkStatus;
   createdAt: string;
   updatedAt: string;
 }
