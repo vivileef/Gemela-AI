@@ -61,51 +61,62 @@ export function MessagesPage() {
   const user = useAuthStore((state) => state.user);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedConversationId, setSelectedConversationId] = useState<string>('');
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messagesByConversation, setMessagesByConversation] = useState<Record<string, ChatMessage[]>>({});
+  const [loadedConversationIds, setLoadedConversationIds] = useState<Record<string, true>>({});
   const [draft, setDraft] = useState('');
   const [isLoadingConversations, setIsLoadingConversations] = useState(true);
-  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lastSentRef = useRef<{ content: string; at: number } | null>(null);
   const activeConversationIdRef = useRef('');
   const messagesRequestRef = useRef(0);
+  const tRef = useRef(t);
+  tRef.current = t;
 
   usePageHeader({ title: t('page.messages') });
 
-  useEffect(() => {
-    activeConversationIdRef.current = selectedConversationId;
-  }, [selectedConversationId]);
+  const displayedMessages = useMemo(
+    () => (selectedConversationId ? messagesByConversation[selectedConversationId] ?? [] : []),
+    [messagesByConversation, selectedConversationId],
+  );
+
+  const isLoadingMessages =
+    Boolean(selectedConversationId) && !loadedConversationIds[selectedConversationId];
 
   const loadConversations = useCallback(async (silent = false) => {
-    if (!silent) setIsLoadingConversations(true);
-    if (!silent) setError(null);
+    if (!silent) {
+      setIsLoadingConversations(true);
+      setError(null);
+    }
 
     try {
       const next = await productivityService.listConversations();
       setConversations((current) => (conversationsEqual(current, next) ? current : next));
       setSelectedConversationId((current) =>
-        current && next.some((c) => c.id === current) ? current : next[0]?.id ?? '',
+        current && next.some((conversation) => conversation.id === current)
+          ? current
+          : next[0]?.id ?? '',
       );
     } catch (loadError) {
       if (!silent) {
-        setError(loadError instanceof Error ? loadError.message : t('messages.loadConversationsError'));
+        setError(
+          loadError instanceof Error ? loadError.message : tRef.current('messages.loadConversationsError'),
+        );
       }
     } finally {
-      if (!silent) setIsLoadingConversations(false);
+      if (!silent) {
+        setIsLoadingConversations(false);
+      }
     }
-  }, [t]);
+  }, []);
 
-  const loadMessages = useCallback(async (conversationId: string, silent = false) => {
+  const loadMessages = useCallback(async (conversationId: string) => {
     if (!conversationId) {
-      setMessages([]);
       return;
     }
 
     const requestId = messagesRequestRef.current + 1;
     messagesRequestRef.current = requestId;
-
-    if (!silent) setIsLoadingMessages(true);
 
     try {
       const nextMessages = await productivityService.listMessages(conversationId);
@@ -117,61 +128,72 @@ export function MessagesPage() {
         return;
       }
 
-      setMessages((current) => {
-        const merged = mergeMessages(nextMessages, current);
-        return messagesEqual(current, merged) ? current : merged;
-      });
+      setMessagesByConversation((current) => {
+        const merged = mergeMessages(nextMessages, current[conversationId] ?? []);
+        if (messagesEqual(current[conversationId] ?? [], merged)) {
+          return current;
+        }
 
-      if (!silent) {
-        setConversations((current) =>
-          current.map((c) => (c.id === conversationId ? { ...c, unread: 0 } : c)),
-        );
-      }
+        return { ...current, [conversationId]: merged };
+      });
+      setLoadedConversationIds((current) =>
+        current[conversationId] ? current : { ...current, [conversationId]: true },
+      );
+      setConversations((current) =>
+        current.map((conversation) =>
+          conversation.id === conversationId ? { ...conversation, unread: 0 } : conversation,
+        ),
+      );
     } catch (loadError) {
       if (
         messagesRequestRef.current === requestId &&
-        activeConversationIdRef.current === conversationId &&
-        !silent
+        activeConversationIdRef.current === conversationId
       ) {
-        setError(loadError instanceof Error ? loadError.message : t('messages.loadMessagesError'));
-      }
-    } finally {
-      if (messagesRequestRef.current === requestId && activeConversationIdRef.current === conversationId) {
-        if (!silent) setIsLoadingMessages(false);
+        setError(
+          loadError instanceof Error ? loadError.message : tRef.current('messages.loadMessagesError'),
+        );
       }
     }
-  }, [t]);
+  }, []);
+
+  const loadMessagesRef = useRef(loadMessages);
+  loadMessagesRef.current = loadMessages;
 
   useEffect(() => {
     void loadConversations();
   }, [loadConversations]);
 
   useEffect(() => {
+    activeConversationIdRef.current = selectedConversationId;
+
     if (!selectedConversationId) {
-      setMessages([]);
       return;
     }
 
-    setMessages([]);
-    void loadMessages(selectedConversationId);
+    void loadMessagesRef.current(selectedConversationId);
 
     const interval = window.setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
-      void loadMessages(selectedConversationId, true);
-    }, 12000);
+      if (document.visibilityState !== 'visible') {
+        return;
+      }
+
+      void loadMessagesRef.current(selectedConversationId);
+    }, 15000);
 
     return () => window.clearInterval(interval);
-  }, [selectedConversationId, loadMessages]);
+  }, [selectedConversationId]);
 
   const selectedConversation = useMemo(
-    () => conversations.find((c) => c.id === selectedConversationId) ?? null,
+    () => conversations.find((conversation) => conversation.id === selectedConversationId) ?? null,
     [conversations, selectedConversationId],
   );
 
   const outgoingRole = user?.role === 'paciente' ? 'paciente' : 'medico';
 
   async function handleSend() {
-    if (!selectedConversation || !draft.trim() || isSending) return;
+    if (!selectedConversation || !draft.trim() || isSending) {
+      return;
+    }
 
     const content = draft.trim();
     const conversationId = selectedConversation.id;
@@ -193,7 +215,10 @@ export function MessagesPage() {
 
     setIsSending(true);
     setError(null);
-    setMessages((current) => sortMessages([...current, optimisticMessage]));
+    setMessagesByConversation((current) => ({
+      ...current,
+      [conversationId]: sortMessages([...(current[conversationId] ?? []), optimisticMessage]),
+    }));
     setDraft('');
 
     try {
@@ -204,14 +229,20 @@ export function MessagesPage() {
       }
 
       lastSentRef.current = { content, at: Date.now() };
-      setMessages((current) =>
-        sortMessages(current.map((item) => (item.id === optimisticId ? message : item))),
-      );
+      setMessagesByConversation((current) => ({
+        ...current,
+        [conversationId]: sortMessages(
+          (current[conversationId] ?? []).map((item) => (item.id === optimisticId ? message : item)),
+        ),
+      }));
     } catch (sendError) {
       if (activeConversationIdRef.current === conversationId) {
-        setMessages((current) => current.filter((item) => item.id !== optimisticId));
+        setMessagesByConversation((current) => ({
+          ...current,
+          [conversationId]: (current[conversationId] ?? []).filter((item) => item.id !== optimisticId),
+        }));
         setDraft(content);
-        setError(sendError instanceof Error ? sendError.message : t('messages.sendError'));
+        setError(sendError instanceof Error ? sendError.message : tRef.current('messages.sendError'));
       }
     } finally {
       setIsSending(false);
@@ -223,9 +254,8 @@ export function MessagesPage() {
       return;
     }
 
-    activeConversationIdRef.current = conversationId;
     messagesRequestRef.current += 1;
-    setMessages([]);
+    activeConversationIdRef.current = conversationId;
     setSelectedConversationId(conversationId);
   }
 
@@ -266,10 +296,10 @@ export function MessagesPage() {
         <Card padding="lg" className="flex flex-col overflow-hidden">
           <CardHeader title={selectedConversation?.name ?? t('messages.title')} className="mb-2 shrink-0" />
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
-            {isLoadingMessages && !messages.length ? (
+            {isLoadingMessages ? (
               <p className="text-center text-sm text-[var(--text-muted)]">{t('loading')}</p>
             ) : null}
-            {messages.map((message) => {
+            {displayedMessages.map((message) => {
               const isOutgoing = message.sender === outgoingRole;
               return (
                 <div key={message.id} className={`flex ${isOutgoing ? 'justify-end' : 'justify-start'}`}>
@@ -286,15 +316,15 @@ export function MessagesPage() {
                 </div>
               );
             })}
-            {!messages.length && !isLoadingMessages && (
+            {!displayedMessages.length && !isLoadingMessages && (
               <p className="text-center text-sm text-[var(--text-muted)]">{t('noMessages')}</p>
             )}
           </div>
           <div className="mt-3 flex shrink-0 gap-2 border-t border-[var(--border)] pt-3">
             <input
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && void handleSend()}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => event.key === 'Enter' && void handleSend()}
               placeholder={t('messages.placeholder')}
               disabled={!selectedConversation || isSending}
               className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-primary-500"

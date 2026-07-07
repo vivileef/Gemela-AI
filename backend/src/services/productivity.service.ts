@@ -132,8 +132,13 @@ export class ProductivityService {
   }
 
   async listConversations(context: ProductivityContext): Promise<ConversationDto[]> {
-    await this.ensureConversationsForContext(context);
-    const conversations = await this.messagesRepository.findConversationsByOwner(context.userProfileId);
+    let conversations = await this.messagesRepository.findConversationsByOwner(context.userProfileId);
+
+    if (this.shouldEnsureConversations(conversations)) {
+      await this.ensureConversationsForContext(context);
+      conversations = await this.messagesRepository.findConversationsByOwner(context.userProfileId);
+    }
+
     const deduped = await this.dedupeConversations(conversations);
     return deduped.map((conversation) => this.mapConversation(conversation));
   }
@@ -240,6 +245,16 @@ export class ProductivityService {
 
       await ensureConversationsForPatientRecords(this.messagesRepository, this.userRepository, patients);
     }
+  }
+
+  private shouldEnsureConversations(conversations: ConversationRecord[]): boolean {
+    if (conversations.length === 0) {
+      return true;
+    }
+
+    return conversations.some(
+      (conversation) => !conversation.peerUserProfileId && conversation.name.trim().length > 0,
+    );
   }
 
   private normalizeConversationName(name: string): string {

@@ -2,7 +2,7 @@
   "name": "gemela-ai",
   "private": true,
   "scripts": {
-    "dev": "concurrently -n frontend,backend -c blue,magenta \"npm run dev --prefix frontend\" \"npm run dev --prefix backend\"",
+    "dev": "concurrently -n frontend,backend -c blue,magenta \"npm run dev --prefix frontend\" \"npm run dev:backend\"",
     "dev:frontend": "npm run dev --prefix frontend",
     "dev:backend": "npm run free-port --prefix backend && npm run dev --prefix backend",
     "build": "npm run build --prefix frontend && npm run build --prefix backend",
