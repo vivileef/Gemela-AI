@@ -14,6 +14,8 @@ import { MessagesRepository } from './repositories/messages.repository';
 import { SettingsRepository } from './repositories/settings.repository';
 import { ProductivityService } from './services/productivity.service';
 import { NotificationService } from './services/notification.service';
+import { DoctorArchivedPatientsRepository } from './repositories/doctor-archived-patients.repository';
+import { DashboardService } from './services/dashboard.service';
 
 const roleRepository = new RoleRepository(supabaseAdmin);
 const userRepository = new UserRepository(supabaseAdmin);
@@ -23,6 +25,7 @@ const aiReportVersionRepository = new AiReportVersionRepository(supabaseAdmin);
 const calendarRepository = new CalendarRepository(supabaseAdmin);
 const messagesRepository = new MessagesRepository(supabaseAdmin);
 const settingsRepository = new SettingsRepository(supabaseAdmin);
+const doctorArchivedPatientsRepository = new DoctorArchivedPatientsRepository(supabaseAdmin);
 const roleService = new RoleService(roleRepository);
 const patientService = new PatientService(
   patientRepository,
@@ -60,6 +63,12 @@ export const notificationService = new NotificationService(
   messagesRepository,
   aiReportRepository,
   patientRepository,
+);
+
+export const dashboardService = new DashboardService(
+  patientRepository,
+  aiReportRepository,
+  doctorArchivedPatientsRepository,
 );
 
 export { roleService, aiService, patientService };

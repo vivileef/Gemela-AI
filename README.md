@@ -174,7 +174,7 @@ cp frontend/.env.example frontend/.env
 # 3. Verificar configuración
 npm run setup:check
 
-# 4. Esquema en Supabase (SQL editor o migraciones) + seed opcional
+# 4. Esquema en Supabase Dashboard (SQL Editor) + seed opcional
 npm run db:seed
 
 # 5. Desarrollo

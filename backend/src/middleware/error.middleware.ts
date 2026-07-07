@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
+import { ArchiveTableUnavailableError } from '../repositories/doctor-archived-patients.repository';
 import { HttpError } from '../utils/http-error';
 
 export const errorMiddleware = (error: unknown, _req: Request, res: Response, _next: NextFunction): void => {
@@ -15,6 +16,13 @@ export const errorMiddleware = (error: unknown, _req: Request, res: Response, _n
     res.status(error.statusCode).json({
       message: error.message,
       details: error.details,
+    });
+    return;
+  }
+
+  if (error instanceof ArchiveTableUnavailableError) {
+    res.status(503).json({
+      message: error.message,
     });
     return;
   }

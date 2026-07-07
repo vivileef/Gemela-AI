@@ -437,6 +437,24 @@ export class PatientRepository {
     };
   }
 
+  async findHistoryByPatientIds(patientIds: string[]): Promise<MedicalHistoryRecord[]> {
+    if (patientIds.length === 0) {
+      return [];
+    }
+
+    const { data, error } = await this.supabase
+      .from('medical_history')
+      .select('id, patient_id, date, category, title, notes, created_at')
+      .in('patient_id', patientIds)
+      .order('date', { ascending: false });
+
+    if (error) {
+      throw new Error(`No fue posible cargar el historial médico: ${error.message}`);
+    }
+
+    return (data ?? []).map((row) => this.mapHistoryRow(row as HistoryRow));
+  }
+
   private async findHistoryByPatientId(patientId: string): Promise<MedicalHistoryRecord[]> {
     const { data, error } = await this.supabase
       .from('medical_history')
