@@ -8,15 +8,18 @@ import {
   CalendarClock,
   FileText,
   HeartPulse,
+  Heart,
   MessageSquare,
   Sparkles,
   UserCircle,
 } from 'lucide-react';
 import { HealthScoreChart } from '@/components/charts/HealthScoreChart';
-import { DashboardEmptyState } from '@/components/dashboard/DashboardEmptyState';
 import { DashboardSectionHeader } from '@/components/dashboard/DashboardSectionHeader';
 import { PatientActivityPanel } from '@/components/dashboard/PatientActivityPanel';
 import { PatientMetricCard } from '@/components/dashboard/PatientMetricCard';
+import { PatientCareCard } from '@/components/patient/PatientCareCard';
+import { PatientCareLayout } from '@/components/patient/PatientCareLayout';
+import { PatientEmptyState } from '@/components/patient/PatientEmptyState';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { ChartCardSkeleton, StatCardSkeleton } from '@/components/ui/Skeleton';
@@ -26,7 +29,6 @@ import {
   buildPatientRecentActivity,
   filterUpcomingAppointments,
 } from '@/lib/patient-dashboard';
-import { getGreeting } from '@/lib/utils';
 import { aiService } from '@/services/ai.service';
 import {
   PATIENTS_CHANGED_EVENT,
@@ -34,7 +36,6 @@ import {
   patientsService,
 } from '@/services/patients.service';
 import { productivityService } from '@/services/productivity.service';
-import { useAuthStore } from '@/stores/auth.store';
 import type { AiReport, CalendarEvent, DigitalTwinSummary, Patient } from '@/types';
 
 function riskVariant(level: Patient['riskLevel']) {
@@ -59,7 +60,6 @@ const quickActionKeys = [
 ];
 
 export function PatientDashboardView() {
-  const user = useAuthStore((state) => state.user);
   const { t } = useI18n();
   const [profile, setProfile] = useState<Patient | null>(null);
   const [twinSummary, setTwinSummary] = useState<DigitalTwinSummary | null>(null);
@@ -157,22 +157,33 @@ export function PatientDashboardView() {
 
   const displayHealthScore = stats?.healthScore ?? twinSummary?.healthScore ?? null;
   const upcomingAppointment = appointments[0] ?? null;
+  const careMessage =
+    unreadMessages > 0
+      ? `${t('patientCare.unreadMessagesPrefix')} ${unreadMessages} ${t('patientCare.unreadMessagesSuffix')}`
+      : upcomingAppointment
+        ? t('patientCare.upcomingAppointment')
+        : t('patientCare.defaultCareMessage');
 
   return (
-    <>
-      <section className="mb-5 flex flex-col gap-3 lg:mb-7 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[var(--text)] sm:text-2xl">
-            {getGreeting()}, {user?.name?.split(' ')[0] ?? 'paciente'}
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">{t('dashboard.patientGreeting')}</p>
-        </div>
+    <PatientCareLayout
+      hero={{
+        subtitle: t('patientCare.heroSubtitle'),
+        careMessage: careMessage,
+      }}
+    >
+      <PatientCareCard
+        title={t('patientCare.supportTitle')}
+        description={t('patientCare.supportDesc')}
+        icon={Heart}
+        tone="support"
+      />
 
-        <span className="inline-flex h-fit items-center gap-2 self-start rounded-full border border-[var(--border)] bg-[var(--card-bg)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] sm:text-sm">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <span className="inline-flex h-fit items-center gap-2 rounded-full border border-[var(--patient-border)] bg-[var(--patient-chip-bg)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] sm:text-sm">
           <CalendarClock className="h-4 w-4 text-[var(--text-muted)]" />
           {isLoading ? t('updating') : t('dataUpdated')}
         </span>
-      </section>
+      </div>
 
       {error && (
         <div className="mb-4 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -191,46 +202,46 @@ export function PatientDashboardView() {
         ) : (
           <>
             <PatientMetricCard
-              title="Puntuación de salud"
+              title={t('dashboard.healthScore')}
               value={displayHealthScore !== null ? `${displayHealthScore}/100` : '—'}
               subtitle={
                 stats?.scoreDelta
-                  ? `${stats.scoreDelta > 0 ? '+' : ''}${stats.scoreDelta} vs reporte anterior`
+                  ? `${stats.scoreDelta > 0 ? '+' : ''}${stats.scoreDelta} ${t('patientCare.scoreDeltaSuffix')}`
                   : stats?.latestReport
-                    ? 'Según tu último reporte IA'
-                    : 'Basada en tu gemela digital'
+                    ? t('patientCare.scoreFromReport')
+                    : t('patientCare.scoreFromTwin')
               }
               icon={Sparkles}
               iconColor="text-emerald-600"
               iconBg="bg-emerald-50"
             />
             <PatientMetricCard
-              title="Reportes IA"
+              title={t('patientCare.reportsTitle')}
               value={stats?.reportsTotal ?? 0}
               subtitle={
                 stats?.reportsThisMonth
-                  ? `${stats.reportsThisMonth} nuevo${stats.reportsThisMonth === 1 ? '' : 's'} este mes`
-                  : 'Sin reportes nuevos este mes'
+                  ? `${stats.reportsThisMonth} ${t('patientCare.reportsThisMonthSuffix')}`
+                  : t('patientCare.noReportsThisMonth')
               }
               icon={FileText}
               iconColor="text-blue-600"
               iconBg="bg-blue-50"
             />
             <PatientMetricCard
-              title="Mensajes sin leer"
+              title={t('patientCare.messagesTitle')}
               value={stats?.unreadMessages ?? 0}
-              subtitle={stats?.unreadMessages ? 'Revisa tu conversación médica' : 'Bandeja al día'}
+              subtitle={stats?.unreadMessages ? t('patientCare.messagesPending') : t('patientCare.messagesClear')}
               icon={MessageSquare}
               iconColor="text-violet-600"
               iconBg="bg-violet-50"
             />
             <PatientMetricCard
-              title="Historial clínico"
+              title={t('patientCare.historyTitle')}
               value={stats?.historyTotal ?? 0}
               subtitle={
                 stats?.historyThisMonth
-                  ? `${stats.historyThisMonth} entrada${stats.historyThisMonth === 1 ? '' : 's'} este mes`
-                  : 'Registros en tu expediente'
+                  ? `${stats.historyThisMonth} ${t('patientCare.historyThisMonthSuffix')}`
+                  : t('patientCare.historyDefault')
               }
               icon={Brain}
               iconColor="text-amber-600"
@@ -245,7 +256,7 @@ export function PatientDashboardView() {
           <Link
             key={action.path}
             to={action.path}
-            className="group rounded-[24px] border border-[var(--border)] bg-[var(--card-bg)] p-5 shadow-[var(--shadow-lg)] transition hover:border-primary-200 hover:shadow-md"
+            className="patient-quick-link group rounded-[24px] border p-5 transition hover:shadow-md"
           >
             <div className="flex items-start justify-between gap-3">
               <span className="rounded-2xl bg-primary-500/10 p-3 text-primary-600">
@@ -277,9 +288,9 @@ export function PatientDashboardView() {
               {healthEvolution.length ? (
                 <HealthScoreChart data={healthEvolution} />
               ) : (
-                <DashboardEmptyState
+                <PatientEmptyState
                   title={t('dashboard.noEvolution')}
-                  description={t('dashboard.noEvolutionDesc')}
+                  description={t('patientCare.noEvolutionDesc')}
                   icon={Sparkles}
                 />
               )}
@@ -320,10 +331,12 @@ export function PatientDashboardView() {
                   </Link>
                 </div>
               ) : (
-                <DashboardEmptyState
+                <PatientEmptyState
                   title={t('dashboard.twinUnavailable')}
-                  description={t('dashboard.twinUnavailableDesc')}
+                  description={t('patientCare.twinUnavailableDesc')}
                   icon={UserCircle}
+                  actionLabel={t('patientCare.twinEmptyAction')}
+                  actionTo="/my-health"
                 />
               )}
             </Card>
@@ -360,10 +373,12 @@ export function PatientDashboardView() {
               </Link>
             </div>
           ) : (
-            <DashboardEmptyState
+            <PatientEmptyState
               title={t('dashboard.noReports')}
-              description={t('dashboard.noReportsDesc')}
+              description={t('patientCare.noReportsDesc')}
               icon={FileText}
+              actionLabel={t('dashboard.viewReports')}
+              actionTo="/reports"
             />
           )}
         </Card>
@@ -400,17 +415,13 @@ export function PatientDashboardView() {
             </div>
           ) : (
             <>
-              <DashboardEmptyState
+              <PatientEmptyState
                 title={t('dashboard.noAppointmentsTitle')}
-                description={t('dashboard.noAppointmentsDesc')}
+                description={t('patientCare.emptyCalendarDesc')}
                 icon={CalendarClock}
+                actionLabel={t('patientCare.emptyCalendarAction')}
+                actionTo="/messages"
               />
-              <Link
-                to="/messages"
-                className="mt-4 inline-flex items-center justify-center rounded-[var(--radius-button)] bg-primary-500/10 px-3 py-1.5 text-sm font-medium text-primary-600 transition hover:bg-primary-500/20 dark:text-primary-300"
-              >
-                {t('dashboard.goMessages')}
-              </Link>
             </>
           )}
         </Card>
@@ -433,6 +444,6 @@ export function PatientDashboardView() {
           <PatientActivityPanel activities={recentActivities} />
         )}
       </Card>
-    </>
+    </PatientCareLayout>
   );
 }

@@ -13,6 +13,9 @@ import { formatDate } from '@/lib/utils';
 import { WellnessFormFields } from '@/components/wellness/WellnessFormFields';
 import { WellnessHistorySection } from '@/components/wellness/WellnessHistorySection';
 import { WellnessPanel } from '@/components/wellness/WellnessPanel';
+import { PatientCareCard } from '@/components/patient/PatientCareCard';
+import { PatientCareLayout } from '@/components/patient/PatientCareLayout';
+import { showToast } from '@/stores/toast.store';
 import { useI18n } from '@/hooks/useI18n';
 import { usePageHeader } from '@/hooks/usePageHeader';
 import { patientsService } from '@/services/patients.service';
@@ -92,12 +95,10 @@ export function MyHealthPage() {
   const [isConsentSaving, setIsConsentSaving] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
 
   const loadProfile = useCallback(async () => {
     setIsLoading(true);
     setError(null);
-    setSuccess(null);
 
     try {
       const profile = await patientsService.getMyProfile();
@@ -132,7 +133,6 @@ export function MyHealthPage() {
 
     setIsSaving(true);
     setError(null);
-    setSuccess(null);
 
     try {
       const updated = await patientsService.updateMyProfile({
@@ -156,7 +156,7 @@ export function MyHealthPage() {
 
       setPatient(updated);
       setForm(patientToForm(updated));
-      setSuccess(t('health.profileSaved'));
+      showToast(t('toast.profileSaved'), 'warm');
       setShowProfileModal(false);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'No fue posible guardar los cambios.');
@@ -168,12 +168,11 @@ export function MyHealthPage() {
   async function handleAcceptConsent() {
     setIsConsentSaving(true);
     setError(null);
-    setSuccess(null);
 
     try {
       const updated = await patientsService.updateMyConsent(true);
       setPatient(updated);
-      setSuccess(t('health.consentSaved'));
+      showToast(t('toast.consentSaved'), 'success');
     } catch (consentError) {
       setError(consentError instanceof Error ? consentError.message : 'No fue posible registrar el consentimiento.');
     } finally {
@@ -187,6 +186,7 @@ export function MyHealthPage() {
 
     try {
       await patientsService.downloadMyRecordExport(format);
+      showToast(t('toast.exportReady'), 'info');
     } catch (exportError) {
       setError(exportError instanceof Error ? exportError.message : 'No fue posible exportar tu expediente.');
     } finally {
@@ -197,14 +197,20 @@ export function MyHealthPage() {
   const historyCategoryLabel = (category: Patient['history'][number]['category']) => t(`history.${category}`);
 
   return (
-    <>
-      <PageErrorBanner error={error} onRetry={() => void loadProfile()} />
+    <PatientCareLayout
+      hero={{
+        subtitle: t('patientCare.myHealthSubtitle'),
+        careMessage: t('patientCare.myHealthCare'),
+      }}
+    >
+      <PatientCareCard
+        title={t('patientCare.myHealthSupportTitle')}
+        description={t('patientCare.myHealthSupportDesc')}
+        icon={HeartPulse}
+        tone="calm"
+      />
 
-      {success && (
-        <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700">
-          {success}
-        </div>
-      )}
+      <PageErrorBanner error={error} onRetry={() => void loadProfile()} />
 
       {isLoading ? (
         <div className="space-y-4">
@@ -431,6 +437,6 @@ export function MyHealthPage() {
           </>
         )}
       </Modal>
-    </>
+    </PatientCareLayout>
   );
 }

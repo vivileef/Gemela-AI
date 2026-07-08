@@ -19,7 +19,7 @@ export function PatientMetricCard({
   iconBg = 'bg-primary-50',
 }: PatientMetricCardProps) {
   return (
-    <div className="rounded-[24px] border border-[var(--border)] bg-[var(--card-bg)] p-5 shadow-[var(--shadow-lg)] sm:p-6">
+    <div className="patient-metric-card rounded-[24px] border border-[var(--border)] bg-[var(--card-bg)] p-5 shadow-[var(--shadow-lg)] sm:p-6">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-medium text-[var(--text-muted)]">{title}</p>
