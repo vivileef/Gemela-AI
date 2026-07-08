@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Heart, HeartPulse, ShieldAlert, Sparkles, TrendingUp, UserCircle } from 'lucide-react';
 import { useI18n } from '@/hooks/useI18n';
 import { usePageHeader } from '@/hooks/usePageHeader';
@@ -36,9 +36,41 @@ export function DigitalTwinsPage() {
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<'twin' | 'evolution' | 'insights'>('twin');
 
+  const loadPatients = useCallback(async () => {
+    setIsLoadingPatients(true);
+    setError(null);
+
+    try {
+      const data = await patientsService.listPatients();
+      setPatients(data);
+      setSelectedPatientId((current) => current || data[0]?.id || '');
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'No fue posible cargar las pacientes.');
+    } finally {
+      setIsLoadingPatients(false);
+    }
+  }, []);
+
+  const loadSummary = useCallback(async (patientId: string) => {
+    setIsLoadingSummary(true);
+    setSummaryError(null);
+
+    try {
+      const patientSummary = await patientsService.getTwinSummary(patientId);
+      setSummary(patientSummary);
+    } catch (loadError) {
+      setSummary(null);
+      setSummaryError(
+        loadError instanceof Error ? loadError.message : t('twins.loadSummaryError'),
+      );
+    } finally {
+      setIsLoadingSummary(false);
+    }
+  }, [t]);
+
   useEffect(() => {
     void loadPatients();
-  }, []);
+  }, [loadPatients]);
 
   useEffect(() => {
     if (!selectedPatientId) {
@@ -48,7 +80,7 @@ export function DigitalTwinsPage() {
     }
 
     void loadSummary(selectedPatientId);
-  }, [selectedPatientId]);
+  }, [selectedPatientId, loadSummary]);
 
   const selectedPatient = useMemo(
     () => patients.find((patient) => patient.id === selectedPatientId) ?? null,
@@ -69,41 +101,6 @@ export function DigitalTwinsPage() {
 
     return { total, monitored, alertCount, averageScore };
   }, [patients]);
-
-  async function loadPatients() {
-    setIsLoadingPatients(true);
-    setError(null);
-
-    try {
-      const data = await patientsService.listPatients();
-      setPatients(data);
-
-      if (!selectedPatientId && data[0]) {
-        setSelectedPatientId(data[0].id);
-      }
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'No fue posible cargar las pacientes.');
-    } finally {
-      setIsLoadingPatients(false);
-    }
-  }
-
-  async function loadSummary(patientId: string) {
-    setIsLoadingSummary(true);
-    setSummaryError(null);
-
-    try {
-      const patientSummary = await patientsService.getTwinSummary(patientId);
-      setSummary(patientSummary);
-    } catch (loadError) {
-      setSummary(null);
-      setSummaryError(
-        loadError instanceof Error ? loadError.message : t('twins.loadSummaryError'),
-      );
-    } finally {
-      setIsLoadingSummary(false);
-    }
-  }
 
   if (isPatient) {
     return (
