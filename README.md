@@ -61,10 +61,11 @@ GemelaAI centraliza la información clínica de pacientes en un entorno seguro c
 
 | Tecnología | Uso |
 |------------|-----|
-| [Supabase](https://supabase.com) | Auth, API y administración |
-| [PostgreSQL](https://www.postgresql.org) | Base de datos relacional |
+| [Supabase](https://supabase.com) | Auth, PostgreSQL gestionado y API de datos |
 | [Supabase JS](https://supabase.com/docs/reference/javascript/introduction) | Cliente en backend (service role / anon) |
 | RLS (Row Level Security) | Aislamiento de datos por usuario |
+
+> **No se requiere Docker ni PostgreSQL local.** Toda la base de datos vive en tu proyecto Supabase cloud. El `Dockerfile` incluido es solo para despliegue en producción (Render, etc.).
 
 ### Inteligencia artificial
 
@@ -92,14 +93,14 @@ Monorepo con **separación por capas** y contrato REST entre cliente y servidor.
 └──────────────────────────┬──────────────────────────────┘
                            │ Supabase client
 ┌──────────────────────────▼──────────────────────────────┐
-│  PostgreSQL + Auth + RLS                                │
+│  Supabase (Auth + PostgreSQL + RLS)                     │
 └─────────────────────────────────────────────────────────┘
 ```
 
 **Principios aplicados**
 
 - Controladores delgados; la lógica de negocio vive en servicios.
-- Repositorios encapsulan el acceso a Postgres vía Supabase.
+- Repositorios encapsulan el acceso a datos vía Supabase (sin conexión directa a Postgres).
 - DTOs tipados y validados con Zod en el borde de la API.
 - Autenticación con JWT de Supabase; autorización por rol en middleware.
 - Vinculación médico–paciente por expediente (`owner` / `linked`) y email de contacto.
@@ -171,15 +172,17 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 # Completa backend/.env con las claves de tu proyecto Supabase
 
-# 3. Verificar configuración
+# 3. Verificar configuración y conexión a Supabase
 npm run setup:check
 
-# 4. Esquema en Supabase Dashboard (SQL Editor) + seed opcional
-npm run db:seed
+# 4. (Opcional) Usuarios demo — solo desarrollo local
+npm run seed:demo
 
 # 5. Desarrollo
 npm run dev
 ```
+
+El **esquema de base de datos** se gestiona únicamente en Supabase (Dashboard → SQL Editor). No hay migraciones ni Postgres embebidos en este repositorio.
 
 | Servicio | URL local |
 |----------|-----------|
@@ -221,8 +224,8 @@ En desarrollo, [Vite](https://vite.dev) hace proxy de `/api` al backend. Mantén
 | `npm run dev:backend` | Solo API |
 | `npm run build` | Compilación de producción |
 | `npm run test` | Tests backend + frontend |
-| `npm run setup:check` | Valida variables Supabase en `.env` |
-| `npm run db:seed` | Datos y usuarios demo (solo entornos de desarrollo) |
+| `npm run setup:check` | Valida `.env` y prueba conexión con Supabase |
+| `npm run seed:demo` | Usuarios y datos demo vía Supabase (solo desarrollo) |
 
 ---
 
@@ -232,7 +235,7 @@ En desarrollo, [Vite](https://vite.dev) hace proxy de `/api` al backend. Mantén
 - La `SERVICE_ROLE_KEY` y las API keys de IA permanecen exclusivamente en el backend.
 - Activa RLS en tablas con datos clínicos y revisa políticas antes de producción.
 - Usa HTTPS, CORS acotado al dominio del frontend y contraseñas robustas en producción.
-- Restringe o deshabilita `db:seed` fuera de entornos locales.
+- Restringe o deshabilita `seed:demo` fuera de entornos locales.
 
 ---
 
