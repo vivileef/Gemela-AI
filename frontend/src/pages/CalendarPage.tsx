@@ -200,7 +200,7 @@ export function CalendarPage() {
     const refresh = () => void loadEventsRef.current(undefined, false);
     window.addEventListener(PATIENTS_CHANGED_EVENT, refresh);
     return () => window.removeEventListener(PATIENTS_CHANGED_EVENT, refresh);
-  }, [isPatient]);
+  }, [loadEvents]);
 
   const upcoming = useMemo(() => sortEvents(events), [events]);
 
