@@ -1,8 +1,6 @@
 import { cn } from '@/lib/utils';
-import { t, type TranslationKey } from '@/lib/i18n';
-import type { AppLanguage } from '@/types';
 
-type BadgeVariant = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+export type BadgeVariant = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
 
 interface BadgeProps {
   children: React.ReactNode;
@@ -30,23 +28,4 @@ export function Badge({ children, variant = 'neutral', className }: BadgeProps) 
       {children}
     </span>
   );
-}
-
-export function statusToBadgeVariant(
-  status: 'completed' | 'pending' | 'in_progress',
-): BadgeVariant {
-  const map = {
-    completed: 'success' as const,
-    pending: 'warning' as const,
-    in_progress: 'info' as const,
-  };
-  return map[status];
-}
-
-export function statusToLabel(
-  status: 'completed' | 'pending' | 'in_progress',
-  language: AppLanguage = 'es',
-): string {
-  const key = `status.${status}` as TranslationKey;
-  return t(key, language);
 }
