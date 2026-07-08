@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, HeartPulse, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Heart, Sparkles } from 'lucide-react';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -9,6 +9,7 @@ import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { useI18n } from '@/hooks/useI18n';
 import type { TranslationKey } from '@/lib/i18n';
 import { patientsService } from '@/services/patients.service';
+import { showToast } from '@/stores/toast.store';
 import { useAuthStore } from '@/stores/auth.store';
 
 interface OnboardingFormState {
@@ -204,6 +205,7 @@ export function OnboardingPage() {
         profileCompleted: true,
       });
 
+      showToast(t('toast.onboardingComplete'), 'warm');
       navigate('/my-health', { replace: true });
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : t('onboarding.saveError'));
@@ -214,6 +216,7 @@ export function OnboardingPage() {
 
   return (
     <AuthLayout>
+      <div className="onboarding-care-shell" data-patient-care="true">
       {isLoadingProfile ? (
         <p className="text-sm text-[var(--text-muted)]">{t('loading')}</p>
       ) : (
@@ -226,24 +229,25 @@ export function OnboardingPage() {
           <span>{t(STEP_TITLE_KEYS[stepId])}</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]">
-          <div className="h-full rounded-full bg-primary-500 transition-all" style={{ width: `${progress}%` }} />
+          <div className="patient-care-fade-in h-full rounded-full bg-gradient-to-r from-rose-400 to-primary-500 transition-all" style={{ width: `${progress}%` }} />
         </div>
+        <p className="mt-3 text-sm leading-relaxed text-[var(--text-muted)]">{t('patientCare.onboardingHint')}</p>
       </div>
 
       <PageErrorBanner error={error} />
 
-      <Card padding="lg">
+      <Card padding="lg" className="onboarding-care-card patient-care-fade-in">
         {stepId === 'welcome' && (
           <div className="text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-500/10 text-primary-500">
-              <HeartPulse className="h-7 w-7" />
+            <div className="patient-soft-pop mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-[24px] bg-[var(--patient-icon-bg)] text-[var(--patient-heart)]">
+              <Heart className="h-8 w-8" />
             </div>
-            <h1 className="text-2xl font-bold text-[var(--text)]">{t('onboarding.welcomeTitle')}</h1>
-            <p className="mt-2 text-sm text-[var(--text-muted)]">{t('onboarding.welcomeSub')}</p>
-            <ul className="mt-6 space-y-2 text-left text-sm text-[var(--text-muted)]">
-              <li>• {t('onboarding.welcomeItem1')}</li>
-              <li>• {t('onboarding.welcomeItem2')}</li>
-              <li>• {t('onboarding.welcomeItem3')}</li>
+            <h1 className="text-2xl font-bold text-[var(--text)]">{t('patientCare.onboardingWelcomeTitle')}</h1>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">{t('patientCare.onboardingWelcomeSub')}</p>
+            <ul className="mt-6 space-y-3 text-left text-sm text-[var(--text-muted)]">
+              <li className="rounded-xl border border-[var(--patient-border)] bg-[var(--patient-chip-bg)] px-4 py-3">• {t('onboarding.welcomeItem1')}</li>
+              <li className="rounded-xl border border-[var(--patient-border)] bg-[var(--patient-chip-bg)] px-4 py-3">• {t('onboarding.welcomeItem2')}</li>
+              <li className="rounded-xl border border-[var(--patient-border)] bg-[var(--patient-chip-bg)] px-4 py-3">• {t('onboarding.welcomeItem3')}</li>
             </ul>
           </div>
         )}
@@ -354,6 +358,7 @@ export function OnboardingPage() {
       </Card>
         </>
       )}
+      </div>
     </AuthLayout>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { HeartPulse, ShieldAlert, Sparkles, TrendingUp } from 'lucide-react';
+import { Heart, HeartPulse, ShieldAlert, Sparkles, TrendingUp, UserCircle } from 'lucide-react';
 import { useI18n } from '@/hooks/useI18n';
 import { usePageHeader } from '@/hooks/usePageHeader';
 import { Badge } from '@/components/ui/Badge';
@@ -7,9 +7,13 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { EvolutionChart } from '@/components/charts/EvolutionChart';
 import { DigitalTwinView } from '@/components/digital-twin';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
+import { PatientCareCard } from '@/components/patient/PatientCareCard';
+import { PatientCareLayout } from '@/components/patient/PatientCareLayout';
+import { PatientEmptyState } from '@/components/patient/PatientEmptyState';
 import { SegmentTabs } from '@/components/ui/SegmentTabs';
 import { Skeleton, StatCardSkeleton } from '@/components/ui/Skeleton';
 import { patientsService } from '@/services/patients.service';
+import { useAuthStore } from '@/stores/auth.store';
 import type { DigitalTwinSummary, Patient } from '@/types';
 
 const riskVariantMap = {
@@ -20,6 +24,8 @@ const riskVariantMap = {
 
 export function DigitalTwinsPage() {
   const { t } = useI18n();
+  const user = useAuthStore((state) => state.user);
+  const isPatient = user?.role === 'paciente';
   usePageHeader({ title: t('page.digitalTwins') });
   const [patients, setPatients] = useState<Patient[]>([]);
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
@@ -91,10 +97,126 @@ export function DigitalTwinsPage() {
       setSummary(patientSummary);
     } catch (loadError) {
       setSummary(null);
-      setSummaryError(loadError instanceof Error ? loadError.message : 'No fue posible cargar la gemela digital.');
+      setSummaryError(
+        loadError instanceof Error ? loadError.message : t('twins.loadSummaryError'),
+      );
     } finally {
       setIsLoadingSummary(false);
     }
+  }
+
+  if (isPatient) {
+    return (
+      <PatientCareLayout
+        hero={{
+          subtitle: t('patientCare.twinSubtitle'),
+          careMessage: t('patientCare.twinCare'),
+        }}
+      >
+        <PageErrorBanner error={error} onRetry={() => void loadPatients()} />
+        {summaryError && (
+          <PageErrorBanner error={summaryError} onRetry={() => void loadSummary(selectedPatientId)} />
+        )}
+
+        <PatientCareCard
+          title={t('patientCare.twinSupportTitle')}
+          description={t('patientCare.twinSupportDesc')}
+          icon={Heart}
+          tone="warm"
+        />
+
+        {isLoadingPatients ? (
+          <Card padding="lg">
+            <Skeleton className="mb-4 h-6 w-48" />
+            <Skeleton className="h-[520px] w-full rounded-3xl" />
+          </Card>
+        ) : selectedPatient ? (
+          <div className="patient-care-fade-in space-y-4">
+            <SegmentTabs
+              tabs={[
+                { id: 'twin', label: t('tabs.twin') },
+                { id: 'evolution', label: t('tabs.evolution') },
+                { id: 'insights', label: t('tabs.insights') },
+              ]}
+              activeId={detailTab}
+              onChange={(id) => setDetailTab(id as typeof detailTab)}
+            />
+
+            {detailTab === 'twin' &&
+              (isLoadingSummary ? (
+                <Card padding="lg">
+                  <Skeleton className="mb-4 h-6 w-48" />
+                  <Skeleton className="h-[520px] w-full rounded-3xl" />
+                </Card>
+              ) : (
+                <DigitalTwinView patient={selectedPatient} summary={summary} />
+              ))}
+
+            {detailTab === 'evolution' && summary && (
+              <Card padding="lg" className="patient-metric-card">
+                <CardHeader title={t('twins.evolutionTitle')} subtitle={t('twins.evolutionSub')} />
+                <div className="rounded-3xl border border-[var(--patient-border)] p-4">
+                  <EvolutionChart
+                    data={summary.evolution.map((point) => ({
+                      month: point.month,
+                      patients: point.score,
+                    }))}
+                  />
+                </div>
+              </Card>
+            )}
+
+            {detailTab === 'insights' && summary && (
+              <>
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <Card padding="lg" className="patient-metric-card">
+                    <CardHeader title={t('twins.risks')} subtitle={t('twins.risksSub')} />
+                    <ul className="space-y-3 text-sm text-[var(--text-muted)]">
+                      {summary.risks.map((risk) => (
+                        <li key={risk} className="rounded-2xl bg-[var(--patient-chip-bg)] px-4 py-3">
+                          {risk}
+                        </li>
+                      ))}
+                    </ul>
+                  </Card>
+
+                  <Card padding="lg" className="patient-metric-card">
+                    <CardHeader title={t('twins.recommendations')} subtitle={t('twins.recommendationsSub')} />
+                    <ul className="space-y-3 text-sm text-[var(--text-muted)]">
+                      {summary.recommendations.map((recommendation) => (
+                        <li key={recommendation} className="rounded-2xl bg-[var(--patient-chip-bg)] px-4 py-3">
+                          {recommendation}
+                        </li>
+                      ))}
+                    </ul>
+                  </Card>
+                </div>
+
+                <p className="rounded-2xl border border-[var(--patient-border)] bg-[var(--patient-chip-bg)] px-4 py-3 text-sm text-[var(--text-muted)]">
+                  {summary.warning}
+                </p>
+              </>
+            )}
+
+            {detailTab !== 'twin' && !summary && !isLoadingSummary && (
+              <PatientEmptyState
+                title={t('patientCare.twinLoadingTitle')}
+                description={t('patientCare.twinLoadingDesc')}
+                icon={UserCircle}
+              />
+            )}
+          </div>
+        ) : (
+          <PatientEmptyState
+            title={t('patientCare.twinEmptyTitle')}
+            description={t('patientCare.twinEmptyDesc')}
+            icon={UserCircle}
+            actionLabel={t('patientCare.twinEmptyAction')}
+            actionTo="/my-health"
+          />
+        )}
+      </PatientCareLayout>
+    );
   }
 
   return (

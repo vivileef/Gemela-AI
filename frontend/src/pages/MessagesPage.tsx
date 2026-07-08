@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Send } from 'lucide-react';
+import { MessageCircle, Send } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
+import { PatientCareLayout } from '@/components/patient/PatientCareLayout';
+import { PatientEmptyState } from '@/components/patient/PatientEmptyState';
 import { useI18n } from '@/hooks/useI18n';
 import { usePageHeader } from '@/hooks/usePageHeader';
 import { productivityService } from '@/services/productivity.service';
+import { showToast } from '@/stores/toast.store';
 import { useAuthStore } from '@/stores/auth.store';
 import type { ChatMessage, Conversation } from '@/types';
 
@@ -59,6 +62,7 @@ function messagesEqual(a: ChatMessage[], b: ChatMessage[]): boolean {
 export function MessagesPage() {
   const { t } = useI18n();
   const user = useAuthStore((state) => state.user);
+  const isPatient = user?.role === 'paciente';
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedConversationId, setSelectedConversationId] = useState<string>('');
   const [messagesByConversation, setMessagesByConversation] = useState<Record<string, ChatMessage[]>>({});
@@ -235,6 +239,7 @@ export function MessagesPage() {
           (current[conversationId] ?? []).map((item) => (item.id === optimisticId ? message : item)),
         ),
       }));
+      showToast(isPatient ? t('toast.messageSentWarm') : t('toast.messageSent'), isPatient ? 'warm' : 'success');
     } catch (sendError) {
       if (activeConversationIdRef.current === conversationId) {
         setMessagesByConversation((current) => ({
@@ -259,12 +264,12 @@ export function MessagesPage() {
     setSelectedConversationId(conversationId);
   }
 
-  return (
+  const content = (
     <>
       <PageErrorBanner error={error} onRetry={() => void loadConversations()} />
 
-      <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <Card padding="sm" className="flex flex-col overflow-hidden">
+      <div className="patient-care-fade-in grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <Card padding="sm" className="patient-metric-card flex flex-col overflow-hidden">
           <CardHeader title={t('messages.conversations')} className="mb-2" />
           <div className="flex-1 space-y-2 overflow-y-auto pr-1">
             {isLoadingConversations && !conversations.length ? (
@@ -275,7 +280,7 @@ export function MessagesPage() {
                   key={conversation.id}
                   type="button"
                   onClick={() => handleSelectConversation(conversation.id)}
-                  className={`w-full rounded-xl border px-3 py-2.5 text-left ${
+                  className={`w-full rounded-xl border px-3 py-2.5 text-left transition ${
                     selectedConversationId === conversation.id
                       ? 'border-primary-500/50 bg-primary-500/10'
                       : 'border-[var(--border)] hover:bg-[var(--surface-muted)]'
@@ -287,13 +292,21 @@ export function MessagesPage() {
                   </div>
                 </button>
               ))
+            ) : isPatient ? (
+              <PatientEmptyState
+                title={t('patientCare.emptyMessagesTitle')}
+                description={t('patientCare.emptyMessagesDesc')}
+                icon={MessageCircle}
+                actionLabel={t('patientCare.emptyMessagesAction')}
+                actionTo="/my-health"
+              />
             ) : (
               <p className="text-sm text-[var(--text-muted)]">{t('noMessages')}</p>
             )}
           </div>
         </Card>
 
-        <Card padding="lg" className="flex flex-col overflow-hidden">
+        <Card padding="lg" className="patient-metric-card flex flex-col overflow-hidden">
           <CardHeader title={selectedConversation?.name ?? t('messages.title')} className="mb-2 shrink-0" />
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
             {isLoadingMessages ? (
@@ -305,19 +318,33 @@ export function MessagesPage() {
                 <div key={message.id} className={`flex ${isOutgoing ? 'justify-end' : 'justify-start'}`}>
                   <div
                     className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${
-                      isOutgoing ? 'bg-primary-600 text-white' : 'border border-[var(--border)] text-[var(--text)]'
+                      isOutgoing
+                        ? isPatient
+                          ? 'patient-message-outgoing'
+                          : 'bg-primary-600 text-white'
+                        : isPatient
+                          ? 'patient-message-incoming border text-[var(--text)]'
+                          : 'border border-[var(--border)] text-[var(--text)]'
                     }`}
                   >
                     {message.content}
-                    <p className={`mt-1 text-[10px] ${isOutgoing ? 'text-primary-100' : 'text-[var(--text-muted)]'}`}>
+                    <p className={`mt-1 text-[10px] ${isOutgoing ? 'text-white/80' : 'text-[var(--text-muted)]'}`}>
                       {new Date(message.createdAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
                     </p>
                   </div>
                 </div>
               );
             })}
-            {!displayedMessages.length && !isLoadingMessages && (
-              <p className="text-center text-sm text-[var(--text-muted)]">{t('noMessages')}</p>
+            {!displayedMessages.length && !isLoadingMessages && selectedConversation && (
+              isPatient ? (
+                <PatientEmptyState
+                  title={t('patientCare.emptyThreadTitle')}
+                  description={t('patientCare.emptyThreadDesc')}
+                  icon={MessageCircle}
+                />
+              ) : (
+                <p className="text-center text-sm text-[var(--text-muted)]">{t('noMessages')}</p>
+              )
             )}
           </div>
           <div className="mt-3 flex shrink-0 gap-2 border-t border-[var(--border)] pt-3">
@@ -325,7 +352,7 @@ export function MessagesPage() {
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => event.key === 'Enter' && void handleSend()}
-              placeholder={t('messages.placeholder')}
+              placeholder={isPatient ? t('patientCare.messagePlaceholder') : t('messages.placeholder')}
               disabled={!selectedConversation || isSending}
               className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-primary-500"
             />
@@ -337,4 +364,19 @@ export function MessagesPage() {
       </div>
     </>
   );
+
+  if (isPatient) {
+    return (
+      <PatientCareLayout
+        hero={{
+          subtitle: t('patientCare.messagesSubtitle'),
+          careMessage: t('patientCare.messagesCare'),
+        }}
+      >
+        {content}
+      </PatientCareLayout>
+    );
+  }
+
+  return content;
 }

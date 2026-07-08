@@ -6,6 +6,8 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
+import { PatientCareLayout } from '@/components/patient/PatientCareLayout';
+import { PatientEmptyState } from '@/components/patient/PatientEmptyState';
 import { useI18n } from '@/hooks/useI18n';
 import { usePageHeader } from '@/hooks/usePageHeader';
 import { PATIENTS_CHANGED_EVENT, patientsService } from '@/services/patients.service';
@@ -322,12 +324,12 @@ export function CalendarPage() {
     ) : undefined,
   });
 
-  return (
+  const calendarContent = (
     <>
       <PageErrorBanner error={error} onRetry={() => void loadEvents()} />
 
-      <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <Card padding="sm" className="flex flex-col overflow-hidden">
+      <div className="patient-care-fade-in grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <Card padding="sm" className={`flex flex-col overflow-hidden ${isPatient ? 'patient-metric-card' : ''}`}>
           <CardHeader
             title={`${t('calendar.events')} (${events.length})`}
             className="mb-2"
@@ -336,13 +338,13 @@ export function CalendarPage() {
           <div className="flex-1 space-y-2 overflow-y-auto pr-1">
             {isLoading && !events.length ? (
               <p className="text-sm text-[var(--text-muted)]">{t('loading')}</p>
-            ) : (
+            ) : events.length ? (
               upcoming.map((eventItem) => (
                 <button
                   key={eventItem.id}
                   type="button"
                   onClick={() => setSelectedEvent(eventItem)}
-                  className={`w-full rounded-xl border px-3 py-2.5 text-left ${
+                  className={`w-full rounded-xl border px-3 py-2.5 text-left transition ${
                     selectedEvent?.id === eventItem.id
                       ? 'border-primary-500/50 bg-primary-500/10'
                       : 'border-[var(--border)] hover:bg-[var(--surface-muted)]'
@@ -359,11 +361,21 @@ export function CalendarPage() {
                   </div>
                 </button>
               ))
+            ) : isPatient ? (
+              <PatientEmptyState
+                title={t('patientCare.emptyCalendarTitle')}
+                description={t('patientCare.emptyCalendarDesc')}
+                icon={CalendarIcon}
+                actionLabel={t('patientCare.emptyCalendarAction')}
+                actionTo="/messages"
+              />
+            ) : (
+              <p className="text-sm text-[var(--text-muted)]">{t('calendar.noEvents')}</p>
             )}
           </div>
         </Card>
 
-        <Card padding="lg" className="overflow-y-auto">
+        <Card padding="lg" className={`overflow-y-auto ${isPatient ? 'patient-metric-card' : ''}`}>
           {selectedEvent ? (
             <>
               <CardHeader
@@ -433,6 +445,12 @@ export function CalendarPage() {
                 )}
               </div>
             </>
+          ) : isPatient ? (
+            <PatientEmptyState
+              title={t('patientCare.selectAppointmentTitle')}
+              description={t('patientCare.selectAppointmentDesc')}
+              icon={CalendarIcon}
+            />
           ) : (
             <div className="flex h-full items-center justify-center text-sm text-[var(--text-muted)]">
               <CalendarIcon className="mr-2 h-4 w-4" />
@@ -526,4 +544,19 @@ export function CalendarPage() {
       )}
     </>
   );
+
+  if (isPatient) {
+    return (
+      <PatientCareLayout
+        hero={{
+          subtitle: t('patientCare.calendarSubtitle'),
+          careMessage: t('patientCare.calendarCare'),
+        }}
+      >
+        {calendarContent}
+      </PatientCareLayout>
+    );
+  }
+
+  return calendarContent;
 }
