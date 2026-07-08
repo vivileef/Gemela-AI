@@ -12,3 +12,9 @@ export interface NotificationDto {
   href: string;
   createdAt: string;
 }
+
+export const dismissNotificationsSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1).max(50),
+});
+
+export type DismissNotificationsInput = z.infer<typeof dismissNotificationsSchema>;
