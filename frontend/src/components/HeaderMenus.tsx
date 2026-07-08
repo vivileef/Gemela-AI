@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -21,6 +21,7 @@ import { notificationsService } from '@/services/notifications.service';
 import type { AppNotification } from '@/services/notifications.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
+import { showToast } from '@/stores/toast.store';
 import type { AppLanguage } from '@/types';
 
 export function NotificationsMenu() {
@@ -31,6 +32,8 @@ export function NotificationsMenu() {
   const language = useSettingsStore((state) => state.settings?.language ?? 'es');
   const notificationsEnabled = useSettingsStore((state) => state.settings?.notifications ?? true);
   const token = useAuthStore((state) => state.token);
+  const previousNotificationIdsRef = useRef<Set<string>>(new Set());
+  const notificationsInitializedRef = useRef(false);
 
   const loadNotifications = useCallback(async () => {
     if (!token || !notificationsEnabled) {
@@ -39,8 +42,19 @@ export function NotificationsMenu() {
     }
 
     try {
-      const nextItems = await notificationsService.list();
-      setUnreadItems(filterUndismissed(nextItems));
+      const nextItems = filterUndismissed(await notificationsService.list());
+
+      if (notificationsInitializedRef.current) {
+        for (const item of nextItems) {
+          if (!previousNotificationIdsRef.current.has(item.id)) {
+            showToast(`${item.title}: ${item.body}`, 'info');
+          }
+        }
+      }
+
+      previousNotificationIdsRef.current = new Set(nextItems.map((item) => item.id));
+      notificationsInitializedRef.current = true;
+      setUnreadItems(nextItems);
     } catch {
       setUnreadItems([]);
     }
@@ -65,8 +79,14 @@ export function NotificationsMenu() {
     }
   }, [open, unreadItems]);
 
-  function handleNotificationClick(item: AppNotification) {
-    dismissNotificationIds([item.id]);
+  async function handleNotificationClick(item: AppNotification) {
+    try {
+      await notificationsService.dismiss([item.id]);
+    } catch {
+      dismissNotificationIds([item.id]);
+    }
+
+    previousNotificationIdsRef.current.delete(item.id);
     setUnreadItems((current) => current.filter((entry) => entry.id !== item.id));
     setPanelItems((current) => current.filter((entry) => entry.id !== item.id));
     setOpen(false);
