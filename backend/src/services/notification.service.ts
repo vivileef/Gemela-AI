@@ -1,7 +1,8 @@
-import type { NotificationDto } from '../dto/notification.dto';
+import type { DismissNotificationsInput, NotificationDto } from '../dto/notification.dto';
 import type { AiReportRepository } from '../repositories/ai-report.repository';
 import type { CalendarRepository } from '../repositories/calendar.repository';
 import type { MessagesRepository } from '../repositories/messages.repository';
+import type { NotificationDismissalRepository } from '../repositories/notification-dismissal.repository';
 import type { PatientRepository } from '../repositories/patient.repository';
 
 interface NotificationContext {
@@ -44,14 +45,20 @@ export class NotificationService {
     private readonly messagesRepository: MessagesRepository,
     private readonly aiReportRepository: AiReportRepository,
     private readonly patientRepository: PatientRepository,
+    private readonly notificationDismissalRepository: NotificationDismissalRepository,
   ) {}
 
   async list(context: NotificationContext): Promise<NotificationDto[]> {
-    if (isPatientOnly(context.roles)) {
-      return this.listForPatient(context);
-    }
+    const notifications = isPatientOnly(context.roles)
+      ? await this.listForPatient(context)
+      : await this.listForClinical(context);
 
-    return this.listForClinical(context);
+    const dismissedIds = new Set(await this.notificationDismissalRepository.findDismissedIds(context.userProfileId));
+    return notifications.filter((notification) => !dismissedIds.has(notification.id));
+  }
+
+  async dismiss(context: NotificationContext, input: DismissNotificationsInput): Promise<void> {
+    await this.notificationDismissalRepository.dismiss(context.userProfileId, input.ids);
   }
 
   private async listForPatient(context: NotificationContext): Promise<NotificationDto[]> {
