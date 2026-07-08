@@ -6,6 +6,7 @@ function createService(overrides: Partial<{
   messagesRepository: Record<string, unknown>;
   aiReportRepository: Record<string, unknown>;
   patientRepository: Record<string, unknown>;
+  notificationDismissalRepository: Record<string, unknown>;
 }> = {}) {
   const calendarRepository = {
     findManyByOwner: vi.fn().mockResolvedValue([]),
@@ -31,6 +32,11 @@ function createService(overrides: Partial<{
     findManyByOwner: vi.fn().mockResolvedValue([]),
     ...overrides.patientRepository,
   };
+  const notificationDismissalRepository = {
+    findDismissedIds: vi.fn().mockResolvedValue([]),
+    dismiss: vi.fn().mockResolvedValue(true),
+    ...overrides.notificationDismissalRepository,
+  };
 
   return {
     service: new NotificationService(
@@ -38,11 +44,13 @@ function createService(overrides: Partial<{
       messagesRepository as never,
       aiReportRepository as never,
       patientRepository as never,
+      notificationDismissalRepository as never,
     ),
     calendarRepository,
     messagesRepository,
     aiReportRepository,
     patientRepository,
+    notificationDismissalRepository,
   };
 }
 
@@ -80,5 +88,30 @@ describe('NotificationService', () => {
 
     expect(notifications.some((item) => item.type === 'message')).toBe(true);
     expect(notifications.some((item) => item.type === 'appointment')).toBe(true);
+  });
+
+  it('filtra notificaciones descartadas', async () => {
+    const { service } = createService({
+      notificationDismissalRepository: {
+        findDismissedIds: vi.fn().mockResolvedValue(['message-conv-1']),
+      },
+      messagesRepository: {
+        findConversationsByOwner: vi.fn().mockResolvedValue([
+          {
+            id: 'conv-1',
+            name: 'Dra. Ana Torres',
+            unreadCount: 2,
+            updatedAt: new Date('2026-07-01'),
+          },
+        ]),
+      },
+    });
+
+    const notifications = await service.list({
+      userProfileId: 'user-1',
+      roles: ['paciente'],
+    });
+
+    expect(notifications.some((item) => item.id === 'message-conv-1')).toBe(false);
   });
 });
