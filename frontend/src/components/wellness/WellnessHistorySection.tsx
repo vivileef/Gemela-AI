@@ -137,8 +137,8 @@ export function WellnessHistorySection({
     <Card padding="lg">
       <CardHeader title={t('wellness.history.title')} subtitle={t('wellness.history.subtitle')} />
 
-      {error ? <p className="mb-4 text-sm text-red-600">{error}</p> : null}
-      {success ? <p className="mb-4 text-sm text-emerald-600">{success}</p> : null}
+      {error ? <p className="mb-4 text-sm text-red-600 dark:text-red-300">{error}</p> : null}
+      {success ? <p className="mb-4 text-sm text-emerald-600 dark:text-emerald-300">{success}</p> : null}
 
       {isLoading ? (
         <p className="text-sm text-[var(--text-muted)]">...</p>

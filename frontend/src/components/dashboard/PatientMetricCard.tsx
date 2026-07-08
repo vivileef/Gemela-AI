@@ -15,8 +15,8 @@ export function PatientMetricCard({
   value,
   subtitle,
   icon: Icon,
-  iconColor = 'text-primary-600',
-  iconBg = 'bg-primary-50',
+  iconColor = 'text-primary-600 dark:text-primary-300',
+  iconBg = 'bg-primary-50 dark:bg-primary-500/15',
 }: PatientMetricCardProps) {
   return (
     <div className="patient-metric-card rounded-[24px] border border-[var(--border)] bg-[var(--card-bg)] p-5 shadow-[var(--shadow-lg)] sm:p-6">

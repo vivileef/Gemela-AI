@@ -13,8 +13,8 @@ interface PatientCareCardProps {
 
 const toneStyles = {
   warm: 'border-[var(--patient-border)] bg-[var(--patient-card-bg)]',
-  calm: 'border-emerald-500/20 bg-emerald-500/8',
-  support: 'border-rose-400/25 bg-rose-400/8',
+  calm: 'border-emerald-500/20 bg-emerald-500/8 dark:border-emerald-400/25 dark:bg-emerald-500/12',
+  support: 'border-rose-400/25 bg-rose-400/8 dark:border-rose-400/30 dark:bg-rose-400/12',
 };
 
 export function PatientCareCard({

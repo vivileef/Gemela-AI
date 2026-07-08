@@ -249,7 +249,7 @@ body {
   --app-bg: #fff7fb;
 }
 
-[data-patient-care="true"][data-theme="dark"] {
+:root[data-theme="dark"] [data-patient-care="true"] {
   --patient-hero-bg: linear-gradient(135deg, rgba(76, 29, 52, 0.55) 0%, rgba(49, 31, 84, 0.72) 50%, rgba(67, 32, 35, 0.55) 100%);
   --patient-card-bg: rgba(28, 24, 40, 0.88);
   --patient-chip-bg: rgba(36, 30, 49, 0.88);
@@ -280,6 +280,18 @@ body {
 [data-patient-care="true"] .patient-quick-link:hover {
   border-color: rgba(244, 114, 182, 0.45);
   transform: translateY(-1px);
+}
+
+:root[data-theme="dark"] [data-patient-care="true"] .patient-quick-link:hover {
+  border-color: rgba(251, 113, 133, 0.45);
+}
+
+[data-patient-care="true"] .patient-care-glow {
+  background: radial-gradient(ellipse 80% 60% at 50% 0%, var(--patient-glow) 0%, transparent 70%);
+}
+
+:root[data-theme="dark"] [data-patient-care="true"] .patient-care-glow {
+  opacity: 0.55;
 }
 
 [data-patient-care="true"] .patient-metric-card {
@@ -349,6 +361,15 @@ body {
   --patient-icon-bg: rgba(251, 113, 133, 0.14);
   --patient-accent-text: #9d174d;
   --patient-heart: #f43f5e;
+}
+
+:root[data-theme="dark"] .onboarding-care-shell {
+  --patient-hero-bg: linear-gradient(135deg, rgba(76, 29, 52, 0.55) 0%, rgba(49, 31, 84, 0.72) 50%, rgba(67, 32, 35, 0.55) 100%);
+  --patient-border: rgba(251, 113, 133, 0.28);
+  --patient-chip-bg: rgba(36, 30, 49, 0.88);
+  --patient-icon-bg: rgba(251, 113, 133, 0.16);
+  --patient-accent-text: #fecdd3;
+  --patient-heart: #fb7185;
 }
 
 .onboarding-care-card {

@@ -20,6 +20,7 @@ import { PatientMetricCard } from '@/components/dashboard/PatientMetricCard';
 import { PatientCareCard } from '@/components/patient/PatientCareCard';
 import { PatientCareLayout } from '@/components/patient/PatientCareLayout';
 import { PatientEmptyState } from '@/components/patient/PatientEmptyState';
+import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { ChartCardSkeleton, StatCardSkeleton } from '@/components/ui/Skeleton';
@@ -186,9 +187,7 @@ export function PatientDashboardView() {
       </div>
 
       {error && (
-        <div className="mb-4 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
+        <PageErrorBanner error={error} onRetry={() => void loadDashboardData()} />
       )}
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -212,8 +211,8 @@ export function PatientDashboardView() {
                     : t('patientCare.scoreFromTwin')
               }
               icon={Sparkles}
-              iconColor="text-emerald-600"
-              iconBg="bg-emerald-50"
+              iconColor="text-emerald-600 dark:text-emerald-300"
+              iconBg="bg-emerald-50 dark:bg-emerald-500/15"
             />
             <PatientMetricCard
               title={t('patientCare.reportsTitle')}
@@ -224,16 +223,16 @@ export function PatientDashboardView() {
                   : t('patientCare.noReportsThisMonth')
               }
               icon={FileText}
-              iconColor="text-blue-600"
-              iconBg="bg-blue-50"
+              iconColor="text-blue-600 dark:text-blue-300"
+              iconBg="bg-blue-50 dark:bg-blue-500/15"
             />
             <PatientMetricCard
               title={t('patientCare.messagesTitle')}
               value={stats?.unreadMessages ?? 0}
               subtitle={stats?.unreadMessages ? t('patientCare.messagesPending') : t('patientCare.messagesClear')}
               icon={MessageSquare}
-              iconColor="text-violet-600"
-              iconBg="bg-violet-50"
+              iconColor="text-violet-600 dark:text-violet-300"
+              iconBg="bg-violet-50 dark:bg-violet-500/15"
             />
             <PatientMetricCard
               title={t('patientCare.historyTitle')}
@@ -244,8 +243,8 @@ export function PatientDashboardView() {
                   : t('patientCare.historyDefault')
               }
               icon={Brain}
-              iconColor="text-amber-600"
-              iconBg="bg-amber-50"
+              iconColor="text-amber-600 dark:text-amber-300"
+              iconBg="bg-amber-50 dark:bg-amber-500/15"
             />
           </>
         )}
@@ -259,7 +258,7 @@ export function PatientDashboardView() {
             className="patient-quick-link group rounded-[24px] border p-5 transition hover:shadow-md"
           >
             <div className="flex items-start justify-between gap-3">
-              <span className="rounded-2xl bg-primary-500/10 p-3 text-primary-600">
+              <span className="rounded-2xl bg-primary-500/10 p-3 text-primary-600 dark:text-primary-300">
                 <action.icon className="h-5 w-5" />
               </span>
               <ArrowRight className="h-4 w-4 text-[var(--text-muted)] transition group-hover:text-primary-500" />
@@ -325,7 +324,7 @@ export function PatientDashboardView() {
                   ) : null}
                   <Link
                     to="/digital-twins"
-                    className="inline-flex items-center justify-center rounded-[var(--radius-button)] bg-primary-50 px-3 py-1.5 text-sm font-medium text-primary-700 transition hover:bg-primary-100"
+                    className="inline-flex items-center justify-center rounded-[var(--radius-button)] bg-primary-50 px-3 py-1.5 text-sm font-medium text-primary-700 transition hover:bg-primary-100 dark:bg-primary-500/15 dark:text-primary-300 dark:hover:bg-primary-500/25"
                   >
                     {t('dashboard.viewTwin')}
                   </Link>
@@ -367,7 +366,7 @@ export function PatientDashboardView() {
               <p className="text-sm leading-relaxed text-[var(--text-muted)]">{stats.latestReport.summary}</p>
               <Link
                 to="/reports"
-                className="inline-flex items-center justify-center rounded-[var(--radius-button)] bg-primary-50 px-3 py-1.5 text-sm font-medium text-primary-700 transition hover:bg-primary-100"
+                className="inline-flex items-center justify-center rounded-[var(--radius-button)] bg-primary-50 px-3 py-1.5 text-sm font-medium text-primary-700 transition hover:bg-primary-100 dark:bg-primary-500/15 dark:text-primary-300 dark:hover:bg-primary-500/25"
               >
                 {t('dashboard.viewReports')}
               </Link>
@@ -408,7 +407,7 @@ export function PatientDashboardView() {
               ) : null}
               <Link
                 to="/calendar"
-                className="inline-flex items-center justify-center rounded-[var(--radius-button)] bg-primary-50 px-3 py-1.5 text-sm font-medium text-primary-700 transition hover:bg-primary-100"
+                className="inline-flex items-center justify-center rounded-[var(--radius-button)] bg-primary-50 px-3 py-1.5 text-sm font-medium text-primary-700 transition hover:bg-primary-100 dark:bg-primary-500/15 dark:text-primary-300 dark:hover:bg-primary-500/25"
               >
                 {t('dashboard.viewCalendar')}
               </Link>

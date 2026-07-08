@@ -264,7 +264,7 @@ export function MyHealthPage() {
                 {patient.careTeam ? (
                   <div className="space-y-3 text-sm">
                     <div className="flex items-start gap-3 rounded-xl border border-[var(--border)] px-3 py-3">
-                      <span className="rounded-xl bg-primary-50 p-2 text-primary-600">
+                      <span className="rounded-xl bg-primary-50 p-2 text-primary-600 dark:bg-primary-500/15 dark:text-primary-300">
                         <Stethoscope className="h-4 w-4" />
                       </span>
                       <div>
@@ -275,7 +275,7 @@ export function MyHealthPage() {
                     </div>
                     <Link
                       to="/messages"
-                      className="inline-flex items-center gap-2 text-sm font-medium text-primary-600 hover:text-primary-700"
+                      className="inline-flex items-center gap-2 text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-300 dark:hover:text-primary-200"
                     >
                       <MessageSquare className="h-4 w-4" />
                       {t('health.sendMessage')}
@@ -325,7 +325,7 @@ export function MyHealthPage() {
                     {t('health.consentText')} {patient.healthDataConsentVersion}.
                   </p>
                   {patient.healthDataConsent ? (
-                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-emerald-700">
+                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-emerald-700 dark:text-emerald-300">
                       <div className="flex items-center gap-2 font-medium">
                         <ShieldCheck className="h-4 w-4" />
                         {t('health.consentAccepted')}
@@ -379,7 +379,7 @@ export function MyHealthPage() {
                   </Button>
                 </div>
                 {!patient.healthDataConsent ? (
-                  <p className="mt-3 text-xs text-amber-600">{t('health.exportConsentRequired')}</p>
+                  <p className="mt-3 text-xs text-amber-600 dark:text-amber-300">{t('health.exportConsentRequired')}</p>
                 ) : null}
               </Card>
             </div>
