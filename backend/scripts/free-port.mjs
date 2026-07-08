@@ -1,6 +1,10 @@
 import { execSync } from 'node:child_process';
 
-const port = Number(process.argv[2] ?? 4000);
+const ports = process.argv.slice(2).map(Number).filter((port) => Number.isFinite(port) && port > 0);
+
+if (ports.length === 0) {
+  ports.push(4000);
+}
 
 function freePortWindows(targetPort) {
   try {
@@ -46,8 +50,10 @@ function freePortUnix(targetPort) {
   }
 }
 
-if (process.platform === 'win32') {
-  freePortWindows(port);
-} else {
-  freePortUnix(port);
+for (const port of ports) {
+  if (process.platform === 'win32') {
+    freePortWindows(port);
+  } else {
+    freePortUnix(port);
+  }
 }
