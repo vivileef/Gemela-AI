@@ -73,7 +73,7 @@ export function ReportsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [t]);
 
   const loadVersions = useCallback(async (reportId: string) => {
     setIsLoadingVersions(true);
@@ -86,7 +86,7 @@ export function ReportsPage() {
     } finally {
       setIsLoadingVersions(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void loadReports();
@@ -138,7 +138,7 @@ export function ReportsPage() {
           versionLabel: undefined as string | undefined,
         }
       : null;
-  }, [viewMode, selectedVersion, selectedReport]);
+  }, [viewMode, selectedVersion, selectedReport, t]);
 
   const canManage = selectedReport?.isOwnedByCurrentUser ?? (user?.role === 'admin' || user?.role === 'medico');
   const canGenerate = user?.role === 'admin' || user?.role === 'medico';
