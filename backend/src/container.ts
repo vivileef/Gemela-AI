@@ -16,6 +16,10 @@ import { ProductivityService } from './services/productivity.service';
 import { NotificationService } from './services/notification.service';
 import { DoctorArchivedPatientsRepository } from './repositories/doctor-archived-patients.repository';
 import { DashboardService } from './services/dashboard.service';
+import { AuditLogRepository } from './repositories/audit-log.repository';
+import { AuditLogService } from './services/audit-log.service';
+import { NotificationDismissalRepository } from './repositories/notification-dismissal.repository';
+import { AiJobService } from './services/ai-job.service';
 
 const roleRepository = new RoleRepository(supabaseAdmin);
 const userRepository = new UserRepository(supabaseAdmin);
@@ -26,13 +30,17 @@ const calendarRepository = new CalendarRepository(supabaseAdmin);
 const messagesRepository = new MessagesRepository(supabaseAdmin);
 const settingsRepository = new SettingsRepository(supabaseAdmin);
 const doctorArchivedPatientsRepository = new DoctorArchivedPatientsRepository(supabaseAdmin);
+const auditLogRepository = new AuditLogRepository(supabaseAdmin);
+const notificationDismissalRepository = new NotificationDismissalRepository(supabaseAdmin);
 const roleService = new RoleService(roleRepository);
+const auditLogService = new AuditLogService(auditLogRepository, patientRepository);
 const patientService = new PatientService(
   patientRepository,
   userRepository,
   aiReportRepository,
   messagesRepository,
   doctorArchivedPatientsRepository,
+  auditLogService,
 );
 const aiStrategy = createAiStrategy();
 const aiService = new AiService(
@@ -42,6 +50,7 @@ const aiService = new AiService(
   patientRepository,
   patientService,
 );
+const aiJobService = new AiJobService(aiService);
 
 export const authService = new AuthService({
   supabaseAuth,
@@ -64,6 +73,7 @@ export const notificationService = new NotificationService(
   messagesRepository,
   aiReportRepository,
   patientRepository,
+  notificationDismissalRepository,
 );
 
 export const dashboardService = new DashboardService(
@@ -72,4 +82,4 @@ export const dashboardService = new DashboardService(
   doctorArchivedPatientsRepository,
 );
 
-export { roleService, aiService, patientService };
+export { roleService, aiService, aiJobService, auditLogService, patientService };
