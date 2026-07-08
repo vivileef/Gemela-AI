@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Brain,
@@ -16,6 +17,7 @@ import { NAV_LABEL_KEYS } from '@/lib/i18n';
 import { useI18n } from '@/hooks/useI18n';
 import { getNavItemsForRole } from '@/lib/roles';
 import { Logo } from '@/components/Logo';
+import { useSidebarKeyboardNav } from '@/hooks/useSidebarKeyboardNav';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
 
@@ -44,6 +46,9 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const { t: translate } = useI18n();
   const navigate = useNavigate();
   const navItems = getNavItemsForRole(user?.role);
+  const navRef = useRef<HTMLElement>(null);
+
+  useSidebarKeyboardNav(navRef, true);
 
   return (
     <>
@@ -52,6 +57,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       )}
 
       <aside
+        id="app-sidebar"
         className={cn(
           'fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[var(--border)] bg-[var(--surface-elevated)] shadow-[var(--shadow-lg)] transition-transform duration-300 lg:shadow-none',
           isOpen ? 'translate-x-0' : '-translate-x-full',
@@ -61,7 +67,12 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           <Logo variant={theme === 'dark' ? 'light' : 'dark'} size="sm" />
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4">
+        <nav
+          ref={navRef}
+          className="flex-1 overflow-y-auto px-3 py-4"
+          aria-label={translate('a11y.mainNavigation')}
+        >
+          <p className="sr-only">{translate('a11y.sidebarKeyboardHint')}</p>
           <ul className="space-y-1">
             {navItems.map(({ path, icon }) => {
               const Icon = ICONS[icon];

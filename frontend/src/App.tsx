@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
 import { AppRoutes } from '@/routes';
+import { ToastContainer } from '@/components/ui/ToastContainer';
+import { LiveAnnouncer } from '@/components/accessibility/LiveAnnouncer';
 import { readStoredLanguage } from '@/lib/i18n';
+import { initAccessibilityPreferences } from '@/stores/accessibility.store';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import type { AppTheme } from '@/types';
@@ -23,6 +26,7 @@ export default function App() {
   useEffect(() => {
     applyTheme(readStoredTheme() ?? 'dark');
     applyLanguage(readStoredLanguage());
+    initAccessibilityPreferences();
   }, [applyTheme, applyLanguage]);
 
   useEffect(() => {
@@ -37,5 +41,11 @@ export default function App() {
     }
   }, [token, loadSettings]);
 
-  return <AppRoutes />;
+  return (
+    <>
+      <LiveAnnouncer />
+      <AppRoutes />
+      <ToastContainer />
+    </>
+  );
 }

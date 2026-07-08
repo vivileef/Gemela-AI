@@ -130,3 +130,228 @@ body {
 [data-theme="light"] ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+/* ── Accesibilidad ── */
+[data-font-scale="large"] {
+  font-size: 106.25%;
+}
+
+[data-font-scale="xlarge"] {
+  font-size: 118.75%;
+}
+
+[data-dyslexia-font="true"] body {
+  font-family: "Segoe UI", "Trebuchet MS", Verdana, sans-serif;
+  letter-spacing: 0.02em;
+  word-spacing: 0.08em;
+  line-height: 1.65;
+}
+
+[data-high-contrast="true"] {
+  --border: #334155;
+  --text: #0f172a;
+  --text-muted: #1e293b;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --surface-elevated: #ffffff;
+  --card-bg: #ffffff;
+  --app-bg: #ffffff;
+  --primary-600: #5b21b6;
+  --primary-300: #4c1d95;
+}
+
+[data-high-contrast="true"][data-theme="dark"] {
+  --border: #e2e8f0;
+  --text: #ffffff;
+  --text-muted: #f8fafc;
+  --surface: #000000;
+  --surface-muted: #0f172a;
+  --surface-elevated: #020617;
+  --card-bg: #020617;
+  --app-bg: #000000;
+  --primary-600: #c4b5fd;
+  --primary-300: #ddd6fe;
+}
+
+[data-high-contrast="true"] a,
+[data-high-contrast="true"] button {
+  text-decoration-thickness: 2px;
+}
+
+[data-high-contrast="true"] :focus-visible {
+  outline: 3px solid #f59e0b !important;
+  outline-offset: 3px !important;
+}
+
+[data-high-contrast="true"] .skip-link:focus {
+  background: #f59e0b;
+  color: #000000;
+  border-color: #000000;
+}
+
+[data-enhanced-focus="true"] :focus-visible {
+  outline: 3px solid #7c3aed !important;
+  outline-offset: 3px !important;
+}
+
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -100%;
+  z-index: 200;
+  border-radius: 0.75rem;
+  background: var(--surface-elevated);
+  border: 2px solid var(--border);
+  color: var(--text);
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* ── Experiencia acogedora para pacientes ── */
+[data-patient-care="true"] {
+  --patient-hero-bg: linear-gradient(135deg, rgba(255, 228, 230, 0.55) 0%, rgba(237, 233, 254, 0.75) 48%, rgba(255, 247, 237, 0.65) 100%);
+  --patient-card-bg: rgba(255, 255, 255, 0.82);
+  --patient-chip-bg: rgba(255, 255, 255, 0.72);
+  --patient-border: rgba(244, 114, 182, 0.22);
+  --patient-glow: rgba(251, 113, 133, 0.35);
+  --patient-glow-soft: rgba(167, 139, 250, 0.28);
+  --patient-icon-bg: rgba(251, 113, 133, 0.14);
+  --patient-accent-text: #9d174d;
+  --patient-heart: #f43f5e;
+  --patient-shadow: 0 16px 40px rgba(190, 24, 93, 0.08);
+  --app-bg: #fff7fb;
+}
+
+[data-patient-care="true"][data-theme="dark"] {
+  --patient-hero-bg: linear-gradient(135deg, rgba(76, 29, 52, 0.55) 0%, rgba(49, 31, 84, 0.72) 50%, rgba(67, 32, 35, 0.55) 100%);
+  --patient-card-bg: rgba(28, 24, 40, 0.88);
+  --patient-chip-bg: rgba(36, 30, 49, 0.88);
+  --patient-border: rgba(251, 113, 133, 0.28);
+  --patient-glow: rgba(251, 113, 133, 0.22);
+  --patient-glow-soft: rgba(167, 139, 250, 0.18);
+  --patient-icon-bg: rgba(251, 113, 133, 0.16);
+  --patient-accent-text: #fecdd3;
+  --patient-heart: #fb7185;
+  --patient-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
+  --app-bg: #120a12;
+}
+
+[data-patient-care="true"] .patient-welcome-hero {
+  background: var(--patient-hero-bg);
+}
+
+[data-patient-care="true"] .patient-care-shell {
+  position: relative;
+}
+
+[data-patient-care="true"] .patient-quick-link {
+  border-color: var(--patient-border);
+  background: var(--patient-card-bg);
+  box-shadow: var(--patient-shadow);
+}
+
+[data-patient-care="true"] .patient-quick-link:hover {
+  border-color: rgba(244, 114, 182, 0.45);
+  transform: translateY(-1px);
+}
+
+[data-patient-care="true"] .patient-metric-card {
+  border-color: var(--patient-border);
+  background: var(--patient-card-bg);
+  box-shadow: var(--patient-shadow);
+}
+
+[data-reduced-motion="true"] [data-patient-care="true"] .patient-quick-link:hover {
+  transform: none;
+}
+
+@keyframes patient-soft-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes patient-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.patient-soft-pop {
+  animation: patient-soft-pop 420ms ease-out both;
+}
+
+.patient-toast-enter {
+  animation: patient-toast-enter 320ms ease-out both;
+}
+
+[data-reduced-motion="true"] .patient-soft-pop,
+[data-reduced-motion="true"] .patient-toast-enter,
+[data-reduced-motion="true"] .patient-care-fade-in {
+  animation: none !important;
+}
+
+.patient-care-fade-in {
+  animation: patient-soft-pop 520ms ease-out both;
+}
+
+.patient-message-outgoing {
+  background: linear-gradient(135deg, #db2777 0%, #7c3aed 100%);
+  color: white;
+}
+
+.patient-message-incoming {
+  border-color: var(--patient-border);
+  background: var(--patient-chip-bg);
+}
+
+.onboarding-care-shell {
+  --patient-hero-bg: linear-gradient(135deg, rgba(255, 228, 230, 0.55) 0%, rgba(237, 233, 254, 0.75) 48%, rgba(255, 247, 237, 0.65) 100%);
+  --patient-border: rgba(244, 114, 182, 0.22);
+  --patient-chip-bg: rgba(255, 255, 255, 0.72);
+  --patient-icon-bg: rgba(251, 113, 133, 0.14);
+  --patient-accent-text: #9d174d;
+  --patient-heart: #f43f5e;
+}
+
+.onboarding-care-card {
+  border-color: var(--patient-border);
+  background: var(--patient-chip-bg);
+}
