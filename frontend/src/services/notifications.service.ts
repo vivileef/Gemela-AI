@@ -37,6 +37,24 @@ export class NotificationsService {
       mapServiceError(error, 'No fue posible cargar las notificaciones.', NotificationsServiceError);
     }
   }
+
+  async dismiss(ids: string[]): Promise<void> {
+    const token = getAuthToken();
+
+    if (!token || !ids.length) {
+      return;
+    }
+
+    try {
+      await apiFetch<void>('/api/notifications/dismiss', {
+        method: 'POST',
+        token,
+        body: { ids },
+      });
+    } catch (error) {
+      mapServiceError(error, 'No fue posible descartar las notificaciones.', NotificationsServiceError);
+    }
+  }
 }
 
 export const notificationsService = new NotificationsService();
