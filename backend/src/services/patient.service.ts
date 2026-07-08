@@ -38,6 +38,7 @@ import type { PatientRepository } from '../repositories/patient.repository';
 import type { UserRepository } from '../repositories/user.repository';
 import type { DoctorArchivedPatientsRepository } from '../repositories/doctor-archived-patients.repository';
 import { ensureDoctorPatientConversation, isDoctorPatientLink, isPendingCareRequest } from './care-link.service';
+import type { AuditLogService } from './audit-log.service';
 import {
   buildRecordExportBuffer,
   buildRecordFilename,
@@ -58,6 +59,7 @@ export class PatientService {
     private readonly aiReportRepository: AiReportRepository,
     private readonly messagesRepository: MessagesRepository,
     private readonly doctorArchivedPatientsRepository: DoctorArchivedPatientsRepository,
+    private readonly auditLogService?: AuditLogService,
   ) {}
 
   async listPatients(context: PatientAccessContext): Promise<PatientDto[]> {
@@ -161,6 +163,7 @@ export class PatientService {
 
   async getPatient(context: PatientAccessContext, patientId: string): Promise<PatientDto> {
     const patient = await this.requireAccessiblePatient(context, patientId);
+    await this.recordAccess(context, patientId, 'view', 'patient');
     const archivedIds = await this.getArchivedIdsForDoctor(context);
     return this.mapToDto(patient, archivedIds);
   }
@@ -262,6 +265,7 @@ export class PatientService {
   async getSelfProfile(context: PatientAccessContext): Promise<PatientSelfProfileDto> {
     this.assertIsPatient(context);
     const patient = await this.reconcilePatientLink(context);
+    await this.recordAccess(context, patient.id, 'self_view', 'patient');
     return this.mapToSelfDto(patient);
   }
 
@@ -308,6 +312,7 @@ export class PatientService {
     query: ListWellnessLogsQuery,
   ): Promise<WellnessLogDto[]> {
     await this.requireAccessiblePatient(context, patientId);
+    await this.recordAccess(context, patientId, 'wellness_logs', 'patient_wellness_logs');
     const logs = await this.patientRepository.findWellnessLogsByPatientId(patientId, query.days);
     return logs.map((log) => this.mapWellnessLogToDto(log));
   }
@@ -359,6 +364,8 @@ export class PatientService {
     };
 
     const buffer = await buildRecordExportBuffer(exportable, format);
+
+    await this.recordAccess(context, patient.id, 'export', 'patient', { format });
 
     return {
       buffer,
@@ -425,12 +432,14 @@ export class PatientService {
 
   async getTwinSummary(context: PatientAccessContext, patientId: string): Promise<DigitalTwinSummaryDto> {
     const patient = await this.requireAccessiblePatient(context, patientId);
+    await this.recordAccess(context, patientId, 'twin_summary', 'patient');
     const logs = await this.patientRepository.findWellnessLogsByPatientId(patientId, 30);
     return this.buildTwinSummary(patient, logs);
   }
 
   async getPatientForAnalysis(context: PatientAccessContext, patientId: string): Promise<PatientAiInput> {
     const patient = await this.requireAccessiblePatient(context, patientId);
+    await this.recordAccess(context, patientId, 'analysis_prep', 'patient');
     const logs = await this.patientRepository.findWellnessLogsByPatientId(patientId, 30);
     return {
       ...this.mapToAiInput(patient),
@@ -529,6 +538,26 @@ export class PatientService {
     }
 
     return patient;
+  }
+
+  private async recordAccess(
+    context: PatientAccessContext,
+    patientId: string,
+    action: 'view' | 'self_view' | 'export' | 'twin_summary' | 'wellness_logs' | 'analysis_prep',
+    resource: string,
+    metadata?: Record<string, unknown>,
+  ): Promise<void> {
+    if (!this.auditLogService) {
+      return;
+    }
+
+    await this.auditLogService.logAccess({
+      actorUserProfileId: context.userProfileId,
+      patientId,
+      action,
+      resource,
+      metadata,
+    });
   }
 
   private async createSelfServicePatient(userProfileId: string, email: string, fullName: string): Promise<PatientRecord> {
