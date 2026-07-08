@@ -4,14 +4,14 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "dev": "node scripts/free-port.mjs 4000 && tsx watch --clear-screen=false src/server.ts",
-    "free-port": "node scripts/free-port.mjs 4000",
+    "dev": "tsx watch --clear-screen=false src/server.ts",
+    "free-port": "node scripts/free-port.mjs",
+    "setup:check": "node scripts/check-setup.mjs",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seed:demo": "tsx src/scripts/seed-demo-users.ts",
-    "db:ping": "node scripts/ping-supabase.mjs"
+    "seed:demo": "tsx src/scripts/seed-demo-users.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",
