@@ -2,6 +2,30 @@ import { apiFetch, ApiError } from '@/lib/api';
 import { getAuthToken, mapServiceError } from '@/services/service.utils';
 import type { AiReport, AiReportVersion, Patient } from '@/types';
 
+export type AiJobMode = 'analyze' | 'regenerate';
+export type AiJobStatus = 'queued' | 'running' | 'completed' | 'failed';
+export type AiJobStage =
+  | 'queued'
+  | 'loading_patient'
+  | 'analyzing'
+  | 'saving_report'
+  | 'completed'
+  | 'failed';
+
+export interface AiJob {
+  id: string;
+  patientId: string;
+  mode: AiJobMode;
+  status: AiJobStatus;
+  progress: number;
+  stage: AiJobStage;
+  reportId: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? '';
 
 export type ServerExportFormat = 'pdf' | 'xlsx' | 'docx';
@@ -60,7 +84,7 @@ async function downloadBinary(
 }
 
 export class AiService {
-  async analyzePatient(patient: Patient): Promise<AiReport> {
+  async createAnalysisJob(patientId: string, mode: AiJobMode = 'analyze'): Promise<AiJob> {
     const token = getAuthToken();
 
     if (!token) {
@@ -68,13 +92,27 @@ export class AiService {
     }
 
     try {
-      return await apiFetch<AiReport>('/api/ai/analyze', {
+      return await apiFetch<AiJob>('/api/ai/jobs', {
         method: 'POST',
         token,
-        body: { patientId: patient.id },
+        body: { patientId, mode },
       });
     } catch (error) {
-      mapServiceError(error, 'No fue posible generar el análisis IA.', AiServiceError);
+      mapServiceError(error, 'No fue posible iniciar el análisis IA.', AiServiceError);
+    }
+  }
+
+  async getAnalysisJob(jobId: string): Promise<AiJob> {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new AiServiceError('Debes iniciar sesión para consultar el progreso del análisis.');
+    }
+
+    try {
+      return await apiFetch<AiJob>(`/api/ai/jobs/${jobId}`, { token });
+    } catch (error) {
+      mapServiceError(error, 'No fue posible consultar el progreso del análisis IA.', AiServiceError);
     }
   }
 
