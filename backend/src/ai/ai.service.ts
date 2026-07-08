@@ -5,6 +5,7 @@ import type {
   PatientAiInput,
   ReportExportFormat,
 } from '../dto/ai.dto';
+import type { AiJobProgressCallback } from '../dto/ai-job.dto';
 import type { AiReportRepository } from '../repositories/ai-report.repository';
 import type { AiReportVersionRepository } from '../repositories/ai-report-version.repository';
 import type { AiReportRecord, AiReportVersionRecord } from '../repositories/db.types';
@@ -41,7 +42,9 @@ export class AiService {
     private readonly patientService: PatientService,
   ) {}
 
-  async analyzeAndStore(context: AnalyzeContext): Promise<AiReportDto> {
+  async analyzeAndStore(context: AnalyzeContext, onProgress?: AiJobProgressCallback): Promise<AiReportDto> {
+    onProgress?.({ stage: 'loading_patient', progress: 15 });
+
     const patient = await this.resolvePatient(context);
     const patientId = patient.id!;
 
@@ -57,8 +60,10 @@ export class AiService {
       );
     }
 
+    onProgress?.({ stage: 'analyzing', progress: 45 });
     const analysis = await this.strategy.analyze(patient);
 
+    onProgress?.({ stage: 'saving_report', progress: 80 });
     const report = await this.aiReportRepository.create({
       userProfileId: context.userProfileId,
       patientId: patient.id!,
@@ -72,11 +77,14 @@ export class AiService {
       patientSnapshot: patient,
     });
 
+    onProgress?.({ stage: 'completed', progress: 100 });
     return this.mapToDto(report, analysis, context.userProfileId, 0);
   }
 
-  async regenerateAndStore(context: AnalyzeContext): Promise<AiReportDto> {
+  async regenerateAndStore(context: AnalyzeContext, onProgress?: AiJobProgressCallback): Promise<AiReportDto> {
     this.ensureCanManageReports(context.roles);
+
+    onProgress?.({ stage: 'loading_patient', progress: 15 });
 
     const patient = await this.resolvePatient(context);
     const patientId = patient.id!;
@@ -106,8 +114,10 @@ export class AiService {
       patientSnapshot: existingReport.patientSnapshot,
     });
 
+    onProgress?.({ stage: 'analyzing', progress: 50 });
     const analysis = await this.strategy.analyze(patient);
 
+    onProgress?.({ stage: 'saving_report', progress: 85 });
     const updatedReport = await this.aiReportRepository.update(existingReport.id, {
       patientName: patient.fullName,
       provider: analysis.provider,
@@ -119,6 +129,7 @@ export class AiService {
       patientSnapshot: patient,
     });
 
+    onProgress?.({ stage: 'completed', progress: 100 });
     return this.mapToDto(updatedReport, analysis, context.userProfileId, nextVersionNumber);
   }
 
