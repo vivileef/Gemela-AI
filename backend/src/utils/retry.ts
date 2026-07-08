@@ -51,7 +51,7 @@ export function describeConnectionError(error: unknown): string {
       'No se pudo conectar con Supabase (fetch failed).',
       'Revisa tu conexión a internet, que SUPABASE_URL en backend/.env sea correcta',
       'y que el proyecto no esté pausado en el dashboard de Supabase.',
-      'Ejecuta: npm run setup:check && npm run db:ping --prefix backend',
+      'Ejecuta: npm run setup:check',
     ].join(' ');
   }
 
