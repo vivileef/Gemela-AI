@@ -49,7 +49,7 @@ export function PatientOnboardingGuard() {
       window.removeEventListener(PATIENTS_CHANGED_EVENT, handlePatientsChanged);
       window.removeEventListener('storage', handleStorage);
     };
-  }, [refreshStatus]);
+  }, [refreshStatus, user?.role]);
 
   if (user?.role !== 'paciente') {
     return <Outlet />;
