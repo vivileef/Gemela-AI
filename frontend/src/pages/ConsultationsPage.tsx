@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Brain, RefreshCw, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
@@ -8,7 +8,8 @@ import { PageErrorBanner } from '@/components/ui/PageErrorBanner';
 import { useI18n } from '@/hooks/useI18n';
 import { usePageHeader } from '@/hooks/usePageHeader';
 import { patientsService } from '@/services/patients.service';
-import { aiService } from '@/services/ai.service';
+import { aiService, type AiJob, type AiJobStage } from '@/services/ai.service';
+import { showToast } from '@/stores/toast.store';
 import type { AiReport, Patient } from '@/types';
 
 function scoreVariant(score: number) {
@@ -24,11 +25,27 @@ export function ConsultationsPage() {
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
   const [reports, setReports] = useState<AiReport[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [activeJob, setActiveJob] = useState<AiJob | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const loadData = useCallback(async () => {
+    setError(null);
+    try {
+      const [nextPatients, nextReports] = await Promise.all([
+        patientsService.listPatients(),
+        aiService.listReports(),
+      ]);
+      setPatients(nextPatients);
+      setReports(nextReports);
+      setSelectedPatientId((current) => current || nextPatients[0]?.id || '');
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : t('consultations.loadError'));
+    }
+  }, [t]);
 
   useEffect(() => {
     void loadData();
-  }, []);
+  }, [loadData]);
 
   const selectedPatient = useMemo(
     () => patients.find((patient) => patient.id === selectedPatientId) ?? null,
@@ -40,53 +57,68 @@ export function ConsultationsPage() {
     [reports, selectedPatientId],
   );
 
-  async function loadData() {
-    setError(null);
-    try {
-      const [nextPatients, nextReports] = await Promise.all([
-        patientsService.listPatients(),
-        aiService.listReports(),
-      ]);
-      setPatients(nextPatients);
-      setReports(nextReports);
-      if (!selectedPatientId && nextPatients[0]) {
-        setSelectedPatientId(nextPatients[0].id);
+
+  async function waitForJob(jobId: string): Promise<AiJob> {
+    while (true) {
+      const job = await aiService.getAnalysisJob(jobId);
+      setActiveJob(job);
+
+      if (job.status === 'completed' || job.status === 'failed') {
+        return job;
       }
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : t('consultations.loadError'));
+
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
+    }
+  }
+
+  async function runAnalysisJob(mode: 'analyze' | 'regenerate') {
+    if (!selectedPatient) return;
+
+    setIsGenerating(true);
+    setError(null);
+    setActiveJob(null);
+
+    try {
+      const job = await aiService.createAnalysisJob(selectedPatient.id, mode);
+      setActiveJob(job);
+      const finishedJob = await waitForJob(job.id);
+
+      if (finishedJob.status === 'failed') {
+        throw new Error(finishedJob.errorMessage ?? t('consultations.analyzeError'));
+      }
+
+      const nextReports = await aiService.listReports();
+      setReports(nextReports);
+      showToast(
+        mode === 'analyze' ? t('consultations.jobCompleted') : t('consultations.jobRegenerated'),
+        'success',
+      );
+    } catch (analyzeError) {
+      setError(
+        analyzeError instanceof Error
+          ? analyzeError.message
+          : mode === 'analyze'
+            ? t('consultations.analyzeError')
+            : t('consultations.regenerateError'),
+      );
+    } finally {
+      setIsGenerating(false);
+      setActiveJob(null);
     }
   }
 
   async function handleAnalyze() {
     if (!selectedPatient || existingReport) return;
-
-    setIsGenerating(true);
-    setError(null);
-    try {
-      await aiService.analyzePatient(selectedPatient);
-      const nextReports = await aiService.listReports();
-      setReports(nextReports);
-    } catch (analyzeError) {
-      setError(analyzeError instanceof Error ? analyzeError.message : t('consultations.analyzeError'));
-    } finally {
-      setIsGenerating(false);
-    }
+    await runAnalysisJob('analyze');
   }
 
   async function handleRegenerate() {
     if (!selectedPatient || !existingReport) return;
+    await runAnalysisJob('regenerate');
+  }
 
-    setIsGenerating(true);
-    setError(null);
-    try {
-      await aiService.regeneratePatient(selectedPatient);
-      const nextReports = await aiService.listReports();
-      setReports(nextReports);
-    } catch (regenerateError) {
-      setError(regenerateError instanceof Error ? regenerateError.message : t('consultations.regenerateError'));
-    } finally {
-      setIsGenerating(false);
-    }
+  function getJobStageLabel(stage: AiJobStage): string {
+    return t(`consultations.jobStage.${stage}` as Parameters<typeof t>[0]);
   }
 
   const activeReport = existingReport;
@@ -155,16 +187,33 @@ export function ConsultationsPage() {
               </div>
 
               {!activeReport ? (
-                <Button onClick={() => void handleAnalyze()} isLoading={isGenerating} className="w-fit">
-                  <Sparkles className="h-4 w-4" />
-                  {t('consultations.generate')}
-                </Button>
-              ) : (
-                <div className="mb-4 flex flex-wrap items-center gap-2">
-                  <Button onClick={() => void handleRegenerate()} isLoading={isGenerating} variant="secondary">
-                    <RefreshCw className="h-4 w-4" />
-                    {t('consultations.regenerate')}
+                <div className="space-y-3">
+                  <Button onClick={() => void handleAnalyze()} isLoading={isGenerating} className="w-fit">
+                    <Sparkles className="h-4 w-4" />
+                    {t('consultations.generate')}
                   </Button>
+                  {activeJob ? (
+                    <div className="max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-4">
+                      <div className="mb-2 flex items-center justify-between text-xs text-[var(--text-muted)]">
+                        <span>{getJobStageLabel(activeJob.stage)}</span>
+                        <span>{activeJob.progress}%</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-[var(--border)]">
+                        <div
+                          className="h-full rounded-full bg-primary-500 transition-all duration-500"
+                          style={{ width: `${activeJob.progress}%` }}
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="mb-4 space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button onClick={() => void handleRegenerate()} isLoading={isGenerating} variant="secondary">
+                      <RefreshCw className="h-4 w-4" />
+                      {t('consultations.regenerate')}
+                    </Button>
                   <Link to="/reports" className="text-sm font-medium text-primary-400 hover:text-primary-300">
                     {t('consultations.viewReports')}
                   </Link>
@@ -172,6 +221,21 @@ export function ConsultationsPage() {
                     <span className="text-xs text-[var(--text-muted)]">
                       {activeReport.versionCount} {t('consultations.archivedVersions')}
                     </span>
+                  ) : null}
+                  </div>
+                  {activeJob ? (
+                    <div className="max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-4">
+                      <div className="mb-2 flex items-center justify-between text-xs text-[var(--text-muted)]">
+                        <span>{getJobStageLabel(activeJob.stage)}</span>
+                        <span>{activeJob.progress}%</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-[var(--border)]">
+                        <div
+                          className="h-full rounded-full bg-primary-500 transition-all duration-500"
+                          style={{ width: `${activeJob.progress}%` }}
+                        />
+                      </div>
+                    </div>
                   ) : null}
                 </div>
               )}
