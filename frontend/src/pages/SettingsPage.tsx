@@ -69,8 +69,7 @@ export function SettingsPage() {
 
     try {
       const next = { ...settings, ...patch };
-      const { email: _email, ...persistable } = next;
-      await updateSettings({ ...persistable, email: settings.email });
+      await updateSettings({ ...next, email: settings.email });
       setSettings(next);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Error al guardar');

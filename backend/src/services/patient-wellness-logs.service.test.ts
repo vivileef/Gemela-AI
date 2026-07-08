@@ -83,6 +83,8 @@ function createService() {
 
   const messagesRepository = {
     findConversationByOwnerAndPeer: vi.fn().mockResolvedValue(null),
+    findConversationByOwnerAndName: vi.fn().mockResolvedValue(null),
+    updateConversationLink: vi.fn(),
     createLinkedConversation: vi.fn(),
   };
 

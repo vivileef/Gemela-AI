@@ -5,6 +5,8 @@ describe('care-link.service', () => {
   it('crea conversaciones bidireccionales cuando no existen', async () => {
     const messagesRepository = {
       findConversationByOwnerAndPeer: vi.fn().mockResolvedValue(null),
+      findConversationByOwnerAndName: vi.fn().mockResolvedValue(null),
+      updateConversationLink: vi.fn(),
       createLinkedConversation: vi
         .fn()
         .mockResolvedValueOnce({ threadId: 'thread-1' })
@@ -34,6 +36,8 @@ describe('care-link.service', () => {
         .fn()
         .mockResolvedValueOnce({ threadId: 'thread-1' })
         .mockResolvedValueOnce({ threadId: 'thread-1' }),
+      findConversationByOwnerAndName: vi.fn().mockResolvedValue(null),
+      updateConversationLink: vi.fn(),
       createLinkedConversation: vi.fn(),
     };
 
