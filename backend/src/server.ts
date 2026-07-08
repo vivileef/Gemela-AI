@@ -1,18 +1,21 @@
+import dns from 'node:dns';
+
+dns.setDefaultResultOrder('ipv4first');
+
 import { app } from './app';
 import { env } from './config/env';
 import { roleService } from './container';
+import { describeConnectionError } from './utils/retry';
 
 let isShuttingDown = false;
 
-async function startServer(): Promise<void> {
-  try {
-    await roleService.ensureDefaultRoles();
-  } catch (error) {
-    console.warn('Role bootstrap skipped at startup:', error);
-  }
-
+function startServer(): void {
   const server = app.listen(env.PORT, () => {
     console.log(`GemelaAI backend running on http://localhost:${env.PORT}`);
+  });
+
+  void roleService.ensureDefaultRoles().catch((error) => {
+    console.warn('Role bootstrap skipped at startup:', describeConnectionError(error));
   });
 
   server.on('error', (error: NodeJS.ErrnoException) => {
@@ -52,7 +55,4 @@ async function startServer(): Promise<void> {
   process.once('SIGTERM', () => shutdown('SIGTERM'));
 }
 
-void startServer().catch(async (error) => {
-  console.error('Unable to start backend server:', error);
-  process.exit(1);
-});
+startServer();

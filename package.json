@@ -2,13 +2,17 @@
   "name": "gemela-ai",
   "private": true,
   "scripts": {
-    "dev": "concurrently -n frontend,backend -c blue,magenta \"npm run dev --prefix frontend\" \"npm run dev:backend\"",
+    "dev": "concurrently -k -n backend,frontend -c magenta,blue \"npm run dev:backend\" \"node scripts/wait-for-backend.mjs && npm run dev:frontend\"",
     "dev:frontend": "npm run dev --prefix frontend",
-    "dev:backend": "npm run free-port --prefix backend && npm run dev --prefix backend",
+    "dev:backend": "npm run dev --prefix backend",
     "build": "npm run build --prefix frontend && npm run build --prefix backend",
+    "start:prod": "npm run build && npm run start --prefix backend",
+    "docker:build": "docker build -t gemela-ai .",
+    "docker:run": "docker run --rm -p 4000:4000 --env-file backend/.env gemela-ai",
     "test": "npm run test --prefix backend && npm run test --prefix frontend",
     "db:seed": "npm run seed:demo --prefix backend",
-    "setup:check": "node backend/scripts/check-supabase-env.mjs"
+    "setup:check": "node backend/scripts/check-supabase-env.mjs",
+    "db:ping": "npm run db:ping --prefix backend"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

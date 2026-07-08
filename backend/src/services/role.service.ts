@@ -1,5 +1,6 @@
 import type { RoleCode } from '../dto/auth.dto';
 import { HttpError } from '../utils/http-error';
+import { withRetries } from '../utils/retry';
 import { RoleRepository } from '../repositories/role.repository';
 
 const defaultRoles: Array<{ code: RoleCode; name: string }> = [
@@ -12,7 +13,11 @@ export class RoleService {
   constructor(private readonly roleRepository: RoleRepository) {}
 
   async ensureDefaultRoles() {
-    return this.roleRepository.ensureDefaults(defaultRoles);
+    return withRetries(() => this.roleRepository.ensureDefaults(defaultRoles), {
+      label: 'Bootstrap de roles',
+      attempts: 4,
+      delayMs: 800,
+    });
   }
 
   async getRoleByCode(code: RoleCode) {

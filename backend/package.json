@@ -10,7 +10,8 @@
     "start": "node dist/server.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seed:demo": "tsx src/scripts/seed-demo-users.ts"
+    "seed:demo": "tsx src/scripts/seed-demo-users.ts",
+    "db:ping": "node scripts/ping-supabase.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",
