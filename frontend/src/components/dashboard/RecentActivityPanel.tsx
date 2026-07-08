@@ -1,5 +1,6 @@
 import { Activity } from 'lucide-react';
-import { Badge, statusToBadgeVariant, statusToLabel } from '@/components/ui/Badge';
+import { Badge } from '@/components/ui/Badge';
+import { statusToBadgeVariant, statusToLabel } from '@/lib/badge-status';
 import { DashboardEmptyState } from '@/components/dashboard/DashboardEmptyState';
 import { useI18n } from '@/hooks/useI18n';
 import { formatDate } from '@/lib/utils';
