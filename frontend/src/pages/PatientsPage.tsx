@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { MoreHorizontal, Plus, Trash2, UserCheck, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -143,6 +143,21 @@ export function PatientsPage() {
 
   usePageHeader({ title: t('page.patients') });
 
+  const loadPatients = useCallback(async (showLoading = true) => {
+    if (showLoading) setIsLoading(true);
+    setError(null);
+
+    try {
+      const data = await patientsService.listPatients();
+      setPatients(data);
+      setSelectedPatientId((current) => current || data[0]?.id || '');
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : t('patients.loadError'));
+    } finally {
+      if (showLoading) setIsLoading(false);
+    }
+  }, [t]);
+
   useEffect(() => {
     void loadPatients();
 
@@ -164,7 +179,7 @@ export function PatientsPage() {
       window.removeEventListener(PATIENTS_CHANGED_EVENT, refresh);
       window.removeEventListener('storage', handleStorage);
     };
-  }, []);
+  }, [loadPatients]);
 
   const selectedPatient = useMemo(
     () => filteredPatients.find((patient) => patient.id === selectedPatientId) ?? patients.find((patient) => patient.id === selectedPatientId) ?? null,
@@ -213,23 +228,6 @@ export function PatientsPage() {
   function openHistoryModal() {
     setHistoryForm(emptyHistoryForm());
     setShowHistoryModal(true);
-  }
-
-  async function loadPatients(showLoading = true) {
-    if (showLoading) setIsLoading(true);
-    setError(null);
-
-    try {
-      const data = await patientsService.listPatients();
-      setPatients(data);
-      if (!selectedPatientId && data[0]) {
-        setSelectedPatientId(data[0].id);
-      }
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : t('patients.loadError'));
-    } finally {
-      if (showLoading) setIsLoading(false);
-    }
   }
 
   async function handleSavePatient(event: React.FormEvent<HTMLFormElement>) {
